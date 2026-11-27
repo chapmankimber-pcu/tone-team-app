@@ -7,7 +7,7 @@ const BASE = "https://platform-us.phorest.com/third-party-api-server/api";
 function env(name: string): string {
   const v = process.env[name];
   if (!v) throw new Error(`Missing env var ${name}`);
-  return v;
+  return v.trim();
 }
 
 function headers(): HeadersInit {
@@ -15,8 +15,12 @@ function headers(): HeadersInit {
   return { Authorization: `Basic ${auth}`, Accept: "application/json", "Content-Type": "application/json" };
 }
 
+// Tone's business and branch ids are identifiers, not secrets.
+const BUSINESS_ID = "1udkU2jfYMLC17AWWOAD3g";
+const BRANCH_ID = "KRJvjV5e-IrfOT00XBvHlw";
+
 function branchUrl(path: string): string {
-  return `${BASE}/business/${env("PHOREST_BUSINESS_ID")}/branch/${env("PHOREST_BRANCH_ID")}${path}`;
+  return `${BASE}/business/${BUSINESS_ID}/branch/${BRANCH_ID}${path}`;
 }
 
 async function phorest<T>(path: string, init?: RequestInit): Promise<T> {
