@@ -17,3 +17,5 @@ Phone-first team app for Tone Salon. Data comes from Phorest (read-only); team e
 ## Notes
 - Phorest: US host only (`platform-us`). The sales export includes guest PII; it's parsed in memory and only totals are kept.
 - Phorest sales history starts 2025-12-09.
+
+Live on Vercel (project tone-team-app). Pushing to `main` deploys automatically.
