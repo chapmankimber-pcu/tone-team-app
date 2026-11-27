@@ -1,0 +1,142 @@
+// Server-only Phorest client. Credentials come from environment variables
+// (set in Vercel), never from code. Tone is a US account: use platform-us.
+import "server-only";
+
+const BASE = "https://platform-us.phorest.com/third-party-api-server/api";
+
+function env(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing env var ${name}`);
+  return v;
+}
+
+function headers(): HeadersInit {
+  const auth = Buffer.from(`${env("PHOREST_USERNAME")}:${env("PHOREST_PASSWORD")}`).toString("base64");
+  return { Authorization: `Basic ${auth}`, Accept: "application/json", "Content-Type": "application/json" };
+}
+
+function branchUrl(path: string): string {
+  return `${BASE}/business/${env("PHOREST_BUSINESS_ID")}/branch/${env("PHOREST_BRANCH_ID")}${path}`;
+}
+
+async function phorest<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(branchUrl(path), { ...init, headers: headers(), cache: "no-store" });
+  if (!res.ok) throw new Error(`Phorest ${init?.method ?? "GET"} ${path} -> ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+export type PhorestStaff = { staffId: string; firstName: string; lastName: string };
+
+export async function listStaff(): Promise<PhorestStaff[]> {
+  const out: PhorestStaff[] = [];
+  for (let page = 0; ; page++) {
+    const r = await phorest<{ _embedded?: { staffs?: PhorestStaff[] }; page: { totalPages: number } }>(`/staff?size=100&page=${page}`);
+    out.push(...(r._embedded?.staffs ?? []));
+    if (page + 1 >= r.page.totalPages) break;
+  }
+  return out;
+}
+
+export type Appointment = {
+  appointmentId: string;
+  appointmentDate: string; // YYYY-MM-DD
+  startTime: string;
+  endTime: string;
+  staffId: string;
+  clientId: string;
+  serviceName?: string;
+  price?: number;
+  state: string; // BOOKED / CHECKED_IN / PAID
+  activationState?: string; // ACTIVE / CANCELED
+};
+
+/** Appointments between two dates (Phorest allows at most ~1 month per call). */
+export async function listAppointments(from: string, to: string): Promise<Appointment[]> {
+  const out: Appointment[] = [];
+  for (let page = 0; ; page++) {
+    const r = await phorest<{ _embedded?: { appointments?: Appointment[] }; page: { totalPages: number } }>(
+      `/appointment?from_date=${from}&to_date=${to}&size=200&page=${page}`,
+    );
+    out.push(...(r._embedded?.appointments ?? []));
+    if (page + 1 >= r.page.totalPages) break;
+  }
+  return out;
+}
+
+/**
+ * Sales come from the TRANSACTIONS_CSV export job (there is no sales GET endpoint).
+ * The CSV includes guest PII, so we parse it in memory and keep only per-staff
+ * daily totals. Nothing else from the file is stored or logged.
+ */
+export async function salesTotals(from: string, to: string) {
+  const job = await phorest<{ jobId: string }>("/csvexportjob", {
+    method: "POST",
+    body: JSON.stringify({ jobType: "TRANSACTIONS_CSV", startFilter: from, finishFilter: to }),
+  });
+  let url: string | undefined;
+  for (let i = 0; i < 40; i++) {
+    const j = await phorest<{ jobStatus: string; tempCsvExternalUrl?: string; failureReason?: string }>(`/csvexportjob/${job.jobId}`);
+    if (j.jobStatus === "DONE") { url = j.tempCsvExternalUrl; break; }
+    if (j.jobStatus === "FAILED") throw new Error(`Phorest export failed: ${j.failureReason ?? "unknown"}`);
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  if (!url) throw new Error("Phorest export timed out");
+  const csv = await (await fetch(url, { cache: "no-store" })).text();
+  const rows = parseCsv(csv);
+  const head = rows[0];
+  const col = (n: string) => {
+    const i = head.indexOf(n);
+    if (i < 0) throw new Error(`CSV column missing: ${n}`);
+    return i;
+  };
+  const [cStaff, cDay, cType, cNet] = [col("staff_id"), col("purchased_date"), col("item_type"), col("net_total_amount")];
+  // Net excluding tax, all rows (voids included) - this matched Phorest exactly for Nov 1-7 2026.
+  const totals = new Map<string, { staffId: string; day: string; service: number; product: number }>();
+  for (const r of rows.slice(1)) {
+    if (r.length <= cNet || !r[cStaff]) continue;
+    const key = `${r[cStaff]}|${r[cDay]}`;
+    const t = totals.get(key) ?? { staffId: r[cStaff], day: r[cDay], service: 0, product: 0 };
+    const amt = Number(r[cNet]) || 0;
+    if (r[cType] === "SERVICE") t.service += amt;
+    else if (r[cType] === "PRODUCT") t.product += amt;
+    totals.set(key, t);
+  }
+  return [...totals.values()];
+}
+
+function parseCsv(t: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], f = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) {
+      if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+/**
+ * Rebook for one day: a guest visit counts as rebooked if, by the end of that day,
+ * the guest has a future (non-canceled) appointment with the SAME stylist.
+ * `future` should cover the next ~6 months of appointments.
+ */
+export function rebookForDay(day: string, todays: Appointment[], future: Appointment[]) {
+  const live = (a: Appointment) => a.activationState !== "CANCELED";
+  const visits = new Map<string, Set<string>>(); // staffId -> clientIds seen today
+  for (const a of todays) {
+    if (!live(a) || a.appointmentDate !== day || !a.clientId) continue;
+    if (!visits.has(a.staffId)) visits.set(a.staffId, new Set());
+    visits.get(a.staffId)!.add(a.clientId);
+  }
+  const booked = new Set(future.filter((a) => live(a) && a.appointmentDate > day).map((a) => `${a.staffId}|${a.clientId}`));
+  return [...visits.entries()].map(([staffId, clients]) => ({
+    staffId,
+    visits: clients.size,
+    rebooked: [...clients].filter((c) => booked.has(`${staffId}|${c}`)).length,
+  }));
+}
