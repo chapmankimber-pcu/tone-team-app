@@ -3,10 +3,18 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
+// Read env at runtime. A plain `process.env.NEXT_PUBLIC_X` is baked in at build
+// time, and Vercel "Secret" variables aren't visible to the build.
+function env(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing env var ${name}`);
+  return v.trim();
+}
+
 /** Supabase client acting as the signed-in person (row level security applies). */
 export async function supabaseServer() {
   const store = await cookies();
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  return createServerClient(env("NEXT_PUBLIC_SUPABASE_URL"), env("NEXT_PUBLIC_SUPABASE_ANON_KEY"), {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {
@@ -22,7 +30,7 @@ export async function supabaseServer() {
 
 /** Admin client for the nightly sync only. Never import this into a page. */
 export function supabaseAdmin() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  return createClient(env("NEXT_PUBLIC_SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
     auth: { persistSession: false },
   });
 }
