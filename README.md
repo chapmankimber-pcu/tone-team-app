@@ -19,3 +19,8 @@ Phone-first team app for Tone Salon. Data comes from Phorest (read-only); team e
 - Phorest sales history starts 2025-12-09.
 
 Live on Vercel (project tone-team-app). Pushing to `main` deploys automatically.
+
+## Checking the nightly sync
+
+Each run writes a row to `sync_runs` (step reached, ok, and counts or the error).
+In Supabase SQL editor: `select * from sync_runs order by id desc limit 5;`
