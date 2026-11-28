@@ -2,6 +2,7 @@ import Header from "@/components/Header";
 import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { upcomingEvents, type CalEvent } from "@/lib/calendar";
 import Icon from "@/components/Icon";
+import SlackLink from "@/components/SlackLink";
 import { QUICK } from "@/lib/quickLinks";
 import { daysUntil, greeting, longDate, todayISO, weekIndex, TZ } from "@/lib/dates";
 
@@ -55,9 +56,7 @@ export default async function Home() {
           ) : <p style={{ margin: 0 }}>No announcements yet.</p>}
           <a className="more" href="/announcements">See all announcements ›</a>
         </div>
-        <a className="slack" href="https://tonesalon.slack.com" target="_blank" rel="noreferrer">
-          <span aria-hidden="true">💬</span><span><b>Open Slack</b><small>Team chat, the front desk and trainers</small></span><span aria-hidden="true">›</span>
-        </a>
+        <SlackLink />
         <div className="label">Quick links</div>
         <div className="q">
           {QUICK.map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
