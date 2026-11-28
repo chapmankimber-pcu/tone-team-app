@@ -167,3 +167,22 @@ export async function checkDrive() {
   if (!s.connected) return;
   try { cachedToken = null; await accessToken(); } catch { /* driveExpired() already ran */ }
 }
+
+/** The top "Tone Training" folder for education test-outs (separate from social shares). */
+export async function trainingFolder(): Promise<string> {
+  const saved = await getSetting("google_training_folder");
+  if (saved) {
+    try {
+      const f = await (await drive(`/drive/v3/files/${saved}?fields=id,trashed`)).json();
+      if (!f.trashed) return saved;
+    } catch { /* deleted: make a new one */ }
+  }
+  const id = await folder("Tone Training");
+  await setSetting("google_training_folder", id);
+  return id;
+}
+
+/** Streams one app-created file from Drive (used to show test-out photos to reviewers). */
+export async function driveMedia(fileId: string): Promise<Response> {
+  return drive(`/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
+}
