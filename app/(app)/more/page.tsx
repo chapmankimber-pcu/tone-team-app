@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import Header from "@/components/Header";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { runSync } from "@/lib/sync";
+import { redirect } from "next/navigation";
 import Icon from "@/components/Icon";
 import { QUICK } from "@/lib/quickLinks";
 import PushToggle from "@/components/PushToggle";
@@ -14,6 +15,13 @@ async function syncNow(formData: FormData) {
   if (me?.role !== "manager") return;
   await runSync(formData.get("days") === "30" ? 30 : 3);
   revalidatePath("/more");
+}
+
+async function signOut() {
+  "use server";
+  const sb = await supabaseServer();
+  await sb.auth.signOut();
+  redirect("/login");
 }
 
 const when = (t: string) =>
@@ -56,6 +64,10 @@ export default async function Page() {
             <p className="note">Takes 1 to 3 minutes. Keep this screen open until it finishes.</p>
           </section>
         )}
+        <form action={signOut} style={{ marginTop: 24 }}>
+          <p className="note" style={{ margin: "0 0 4px" }}>Signed in as {me?.first_name} {me?.last_name}</p>
+          <button className="minibtn">Sign out</button>
+        </form>
       </main>
     </>
   );
