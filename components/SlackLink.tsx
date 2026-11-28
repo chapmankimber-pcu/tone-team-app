@@ -11,7 +11,7 @@ export default function SlackLink() {
   };
   return (
     <a className="slack" href="https://tonesalon.slack.com" onClick={open}>
-      <span aria-hidden="true">💬</span><span><b>Open Slack</b><small>Team chat, the front desk and trainers</small></span><span aria-hidden="true">›</span>
+      <span aria-hidden="true">💬</span><span><b>Open Slack</b><small>Still home base for every team conversation</small></span><span aria-hidden="true">›</span>
     </a>
   );
 }
