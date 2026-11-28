@@ -216,3 +216,6 @@ a.li { color: var(--ink); text-decoration: none; }
 .shots img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 12px; background: var(--tint); display: block; margin-bottom: 4px; }
 .li .tx > a { color: inherit; text-decoration: none; }
 .li .tx > a b { text-decoration: underline; text-decoration-color: rgba(58,48,43,.25); text-underline-offset: 3px; }
+.submitbox { margin: -4px 0 12px; padding: 12px 16px; border-radius: 0 0 14px 14px; background: rgba(58,48,43,.06); display: flex; flex-direction: column; gap: 6px; }
+.submitbox small { opacity: .75; margin-bottom: 4px; }
+.submitbox .btn { margin: 0; }

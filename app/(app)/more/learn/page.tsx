@@ -2,7 +2,7 @@ import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
-import { progress, referenceTracks, type Enrollment, type Module, type Sub } from "@/lib/learn";
+import { moduleState, progress, referenceTracks, sections, type Enrollment, type Module, type Sub } from "@/lib/learn";
 
 type Person = { id: string; first_name: string; last_name: string };
 type Lib = { id: string; name: string; what: string | null; url: string | null; login: string | null; password: string | null; notes: string | null };
@@ -67,7 +67,28 @@ export default async function Page() {
           </>
         )}
 
-        {mine.length > 0 && <><div className="label">My training</div>{mine.map(card)}</>}
+        {mine.length > 0 && (
+          <>
+            <div className="label">My training</div>
+            {mine.map((e) => {
+              const mods = sections(M.filter((m) => m.track_id === e.track_id)).flatMap(([, l]) => l);
+              const subs = S.filter((s) => s.enrollment_id === e.id);
+              const open = mods.filter((m) => (m.kind === "model" || m.kind === "quiz") && !moduleState(m, subs).done);
+              const nextUp = open.find((m) => !moduleState(m, subs).pending) ?? open[0];
+              return (
+                <div key={e.id}>
+                  {card(e)}
+                  <div className="submitbox">
+                    <b>Submit a test-out</b>
+                    <small>Photos, formulas, maps, clips or quiz scores go here. Kimber gets a notification to review.</small>
+                    {nextUp && <a className="btn" href={`/more/learn/submit?e=${e.id}&m=${nextUp.id}`}>Submit {nextUp.title}</a>}
+                    <a className="btn ghost" href={`/more/learn/${e.id}`}>Pick a different test-out</a>
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
         {!isManager && mine.length === 0 && (
           <div className="card"><p style={{ margin: 0 }}>You&apos;re not on a training track right now. You can still look through your programs and the library below.</p></div>
         )}
