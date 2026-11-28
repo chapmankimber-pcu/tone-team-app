@@ -1,5 +1,6 @@
 import Header from "@/components/Header";
-import { getMe, supabaseServer } from "@/lib/supabase/server";
+import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
+import { upcomingEvents, type CalEvent } from "@/lib/calendar";
 import { daysUntil, greeting, longDate, todayISO, weekIndex, TZ } from "@/lib/dates";
 
 export default async function Home() {
@@ -11,6 +12,18 @@ export default async function Home() {
     sb.from("announcements").select("title, body, posted_at").order("posted_at", { ascending: false }).limit(1).maybeSingle(),
     sb.from("quotes").select("text, author").order("sort"),
   ]);
+  // Team Apple Calendar (view only). The private feed link lives in the settings table, not in code.
+  let cal: CalEvent[] | null = null;
+  try {
+    const { data: setting } = await supabaseAdmin().from("settings").select("value").eq("key", "team_calendar_url").maybeSingle();
+    if (setting?.value) cal = await upcomingEvents(setting.value, 5);
+  } catch {
+    cal = null;
+  }
+  const calWhen = (e: CalEvent) =>
+    new Intl.DateTimeFormat("en-US", e.allDay
+      ? { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }
+      : { timeZone: TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(e.start);
   const quote = quotes?.length ? quotes[weekIndex() % quotes.length] : null;
   const evDay = ev ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ev.starts_at)) : null;
 
@@ -37,6 +50,19 @@ export default async function Home() {
             </div>
           </>
         )}
+        {cal && (
+          <>
+            <div className="label">Coming up</div>
+            <div className="card">
+              {cal.length ? cal.map((e, i) => (
+                <div className="item" key={i}>
+                  <span>{e.title}</span>
+                  <span className="m">{calWhen(e)}</span>
+                </div>
+              )) : <p style={{ margin: 0 }}>Nothing on the team calendar yet.</p>}
+            </div>
+          </>
+        )}
         {quote && (
           <div className="bloom">
             <span className="w">Bloom</span><span className="k">2027 word of the year</span>
@@ -44,7 +70,7 @@ export default async function Home() {
             <small className="note" style={{ margin: 0 }}>Quote of the week · new every Monday</small>
           </div>
         )}
-        <p className="note">Step 1 of the build: sign-in and Home. Quick links, goals and the rest arrive page by page.</p>
+        
       </main>
     </>
   );

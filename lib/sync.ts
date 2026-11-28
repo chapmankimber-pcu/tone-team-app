@@ -2,10 +2,11 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { clientName, lastClientStatus, productShape, listAppointments, listStaff, rebookForDay, salesTotals } from "@/lib/phorest";
 import { todayISO } from "@/lib/dates";
+import { upcomingEvents } from "@/lib/calendar";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
 
-export type SyncResult = { ok: true; shape: string; products: string; nameWorks: boolean | string | null; phorestStaff: number; linked: number; sales: number; rebook: number } | { ok: false; step: string; error: string };
+export type SyncResult = { ok: true; calendar: string; shape: string; products: string; nameWorks: boolean | string | null; phorestStaff: number; linked: number; sales: number; rebook: number } | { ok: false; step: string; error: string };
 
 /** Pull from Phorest and store totals. Every run is logged in sync_runs. */
 export async function runSync(days = 3): Promise<SyncResult> {
@@ -72,7 +73,9 @@ async function sync(db: ReturnType<typeof supabaseAdmin>, mark: (s: string) => P
   const nameWorks = sample ? ((await clientName(sample.clientId)) !== "Guest" ? true : `status ${lastClientStatus}`) : null;
 
   const products = await productShape().catch((e) => String(e));
-  return { shape, products, nameWorks, phorestStaff: phorestStaff.length, linked: idFor.size, sales: salesRows.length, rebook: rebookRows.length };
+  const { data: calSetting } = await db.from("settings").select("value").eq("key", "team_calendar_url").maybeSingle();
+  const calendar = calSetting?.value ? await upcomingEvents(calSetting.value, 50).then((e) => `${e.length} upcoming`).catch((e) => String(e)) : "not set";
+  return { calendar, shape, products, nameWorks, phorestStaff: phorestStaff.length, linked: idFor.size, sales: salesRows.length, rebook: rebookRows.length };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
