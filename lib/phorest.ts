@@ -25,6 +25,11 @@ function branchUrl(path: string): string {
 
 async function phorest<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(branchUrl(path), { ...init, headers: headers(), cache: "no-store" });
+  if (res.status === 401) {
+    // Shape only, never the values: helps spot a mistyped secret.
+    const u = env("PHOREST_USERNAME"), p = env("PHOREST_PASSWORD");
+    throw new Error(`Phorest ${path} -> 401 (username ${u.length} chars, starts "global/": ${u.startsWith("global/")}; password ${p.length} chars)`);
+  }
   if (!res.ok) throw new Error(`Phorest ${init?.method ?? "GET"} ${path} -> ${res.status}`);
   return res.json() as Promise<T>;
 }
