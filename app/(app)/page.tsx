@@ -55,6 +55,9 @@ export default async function Home() {
           ) : <p style={{ margin: 0 }}>No announcements yet.</p>}
           <a className="more" href="/announcements">See all announcements ›</a>
         </div>
+        <a className="slack" href="https://tonesalon.slack.com" target="_blank" rel="noreferrer">
+          <span aria-hidden="true">💬</span><span><b>Open Slack</b><small>Team chat, the front desk and trainers</small></span><span aria-hidden="true">›</span>
+        </a>
         <div className="label">Quick links</div>
         <div className="q">
           {QUICK.map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
