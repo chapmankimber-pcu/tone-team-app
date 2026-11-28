@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
+import { linkStaff } from "@/lib/linkStaff";
 
 async function sendLink(form: FormData) {
   "use server";
@@ -9,10 +10,28 @@ async function sendLink(form: FormData) {
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const sb = await supabaseServer();
-  // shouldCreateUser stays true so first-timers can sign in; the callback only
+  // shouldCreateUser stays true so first-timers can sign in; linkStaff only
   // lets them in if their email is on the team list.
   await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: `${origin}/auth/callback` } });
-  redirect("/login?sent=1");
+  redirect(`/login?sent=1&email=${encodeURIComponent(email)}`);
+}
+
+// Typing the code keeps you inside the home-screen app. Tapping the email link
+// on iPhone opens Safari instead, which has its own separate sign-in.
+async function verifyCode(form: FormData) {
+  "use server";
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const token = String(form.get("code") ?? "").replace(/\D/g, "");
+  const back = `/login?sent=1&email=${encodeURIComponent(email)}`;
+  if (!email || token.length < 6) redirect(`${back}&e=code`);
+  const sb = await supabaseServer();
+  const { data, error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  if (error || !data.user?.email) redirect(`${back}&e=code`);
+  if (!(await linkStaff(data.user.id, data.user.email))) {
+    await sb.auth.signOut();
+    redirect("/login?e=notteam");
+  }
+  redirect("/");
 }
 
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -22,12 +41,20 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <img src="/tone-logo.png" alt="Tone Salon" className="login-logo" />
       <h1>Welcome to Tone</h1>
       {sp.sent ? (
-        <p>Check your email for a sign-in link. You can close this tab.</p>
+        <form action={verifyCode} className="card">
+          <p style={{ marginTop: 0 }}>We emailed you a code. Type it here to stay in the app.</p>
+          <input type="hidden" name="email" value={sp.email ?? ""} />
+          <label htmlFor="code">Code from the email</label>
+          <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" required />
+          <button className="btn">Sign in</button>
+          {sp.e === "code" && <p className="warn">That code didn&apos;t work. Check it, or send a new one.</p>}
+          <p className="note" style={{ marginBottom: 0 }}>You stay signed in on this phone after this. <a href="/login">Send a new code</a></p>
+        </form>
       ) : (
         <form action={sendLink} className="card">
           <label htmlFor="email">Your email</label>
           <input id="email" name="email" type="email" autoComplete="email" required />
-          <button className="btn">Email me a sign-in link</button>
+          <button className="btn">Email me a sign-in code</button>
           {sp.e === "notteam" && <p className="warn">That email isn&apos;t on the Tone team list. Ask Kimber to add you.</p>}
         </form>
       )}
