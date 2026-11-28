@@ -77,13 +77,20 @@ export default function MenuView({ services, products: all, isManager }: { servi
                 <div className="item" key={p.name + p.brand}>
                   <span>{p.name}</span>
                   <span className="p">{money(p.price)}</span>
-                  <span className="m">{[p.brand, p.tags.join(", ") || (isManager ? "No concern tag yet" : "")].filter(Boolean).join(" · ")}</span>
+                  <span className="m">
+                    {p.stock !== null && (
+                      <span className={`tag ${p.stock <= 0 ? "hot" : p.low ? "low" : "ok"}`} style={{ margin: "0 6px 0 0" }}>
+                        {p.stock <= 0 ? "Out of stock" : `${p.stock} in stock${p.low ? " · low" : ""}`}
+                      </span>
+                    )}
+                    {[p.brand, p.tags.join(", ") || (isManager ? "No concern tag yet" : "")].filter(Boolean).join(" · ")}
+                  </span>
                 </div>
               ))}
           </div>
         </>
       )}
-      <p className="note">Prices and times come live from Phorest (refreshed hourly). Concern tags are Tone&apos;s own.</p>
+      <p className="note">Prices and times come live from Phorest (refreshed hourly; stock every 15 minutes). Concern tags are Tone&apos;s own.</p>
     </>
   );
 }

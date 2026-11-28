@@ -168,14 +168,18 @@ export async function listServices(): Promise<Service[]> {
     .map((s) => ({ name: s.name, category: (s.categoryName ?? "Other").trim(), price: s.price ?? 0, minutes: s.duration ?? 0 }));
 }
 
-export type Product = { name: string; brand: string; category: string; price: number };
+export type Product = { name: string; brand: string; category: string; price: number; stock: number | null; low: boolean };
 
 export async function listProducts(): Promise<Product[]> {
-  type Raw = { name: string; brandName?: string; categoryName?: string; price?: number; archived?: boolean };
-  const r = await phorest<{ _embedded?: { products?: Raw[] } }>("/product?size=200", undefined, 3600);
+  type Raw = { name: string; brandName?: string; categoryName?: string; price?: number; archived?: boolean; quantityInStock?: number; minQuantity?: number };
+  // 15-minute cache so stock counts stay fairly fresh.
+  const r = await phorest<{ _embedded?: { products?: Raw[] } }>("/product?size=200", undefined, 900);
   return (r._embedded?.products ?? [])
     .filter((p) => !p.archived)
-    .map((p) => ({ name: p.name, brand: (p.brandName ?? "").trim(), category: (p.categoryName ?? "Other").trim(), price: p.price ?? 0 }));
+    .map((p) => ({ name: p.name, brand: (p.brandName ?? "").trim(), category: (p.categoryName ?? "Other").trim(), price: p.price ?? 0,
+      stock: typeof p.quantityInStock === "number" ? p.quantityInStock : null,
+      low: typeof p.quantityInStock === "number" && (p.minQuantity ?? 0) > 0 && p.quantityInStock > 0 && p.quantityInStock <= (p.minQuantity ?? 0),
+    }));
 }
 
 /** Appointments for a date range, cached 2 minutes so the Today tab stays quick. */
