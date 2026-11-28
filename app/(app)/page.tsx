@@ -1,6 +1,8 @@
 import Header from "@/components/Header";
 import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { upcomingEvents, type CalEvent } from "@/lib/calendar";
+import Icon from "@/components/Icon";
+import { QUICK } from "@/lib/quickLinks";
 import { daysUntil, greeting, longDate, todayISO, weekIndex, TZ } from "@/lib/dates";
 
 export default async function Home() {
@@ -42,15 +44,21 @@ export default async function Home() {
             <div className="cdn"><b>{daysUntil(evDay)}</b><span>days</span></div>
           </div>
         )}
-        {ann && (
-          <>
-            <div className="label">Latest announcement</div>
-            <div className="card ann">
+        <div className="label">Latest announcement</div>
+        <div className="card ann">
+          {ann ? (
+            <>
+              <div className="r"><span>📣 Kimber</span><span>{new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(new Date(ann.posted_at))}</span></div>
               <b>{ann.title}</b>
               <p style={{ margin: "6px 0 0" }}>{ann.body}</p>
-            </div>
-          </>
-        )}
+            </>
+          ) : <p style={{ margin: 0 }}>No announcements yet.</p>}
+          <a className="more" href="/announcements">See all announcements ›</a>
+        </div>
+        <div className="label">Quick links</div>
+        <div className="q">
+          {QUICK.map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
+        </div>
         {cal && (
           <>
             <div className="label">Coming up</div>

@@ -2,6 +2,8 @@ import { revalidatePath } from "next/cache";
 import Header from "@/components/Header";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { runSync } from "@/lib/sync";
+import Icon from "@/components/Icon";
+import { QUICK } from "@/lib/quickLinks";
 
 export const maxDuration = 300; // "Sync now" waits for the Phorest export
 
@@ -27,8 +29,12 @@ export default async function Page() {
   }
   return (
     <>
-      <Header title="More" sub="Coming next" />
+      <Header title="More" sub="Forms and links" />
       <main>
+        <div className="q" style={{ marginBottom: 16 }}>
+          {QUICK.map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
+          <a href="/announcements">📣 Announcements</a>
+        </div>
         {isManager && (
           <section className="card">
             <p className="label">Phorest sync (managers only)</p>
@@ -48,7 +54,6 @@ export default async function Page() {
             <p className="note">Takes 1 to 3 minutes. Keep this screen open until it finishes.</p>
           </section>
         )}
-        <p className="note">This page is being built. You approved the design in the preview.</p>
       </main>
     </>
   );
