@@ -167,9 +167,9 @@ label.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14p
 code { font-size: 12px; word-break: break-all; }
 
 /* Opening splash: shows on a fresh app open (full page load), then fades. Never blocks taps. */
-.splash { position: fixed; inset: 0; z-index: 9999; background: #3a302b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: none; animation: splash-out .5s ease 1.2s forwards; }
+.splash { position: fixed; inset: 0; z-index: 9999; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: none; animation: splash-out .5s ease 2.5s forwards; }
 .splash img { width: 220px; height: auto; animation: splash-in .7s ease both; }
-.splash p { margin: 0; font: italic 300 26px/1 var(--serif); letter-spacing: .06em; color: #fff9f3; animation: splash-in .7s ease .25s both; }
+.splash p { margin: 0; font: 400 15px/1 var(--sans); letter-spacing: .32em; text-transform: uppercase; padding-left: .32em; color: #3a302b; animation: splash-in .7s ease .25s both; }
 @keyframes splash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .splash, .splash img, .splash p { animation-duration: .01s; } }
