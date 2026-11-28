@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${serif.variable} ${sans.variable}`}>
       <body>
         <div className="splash" aria-hidden="true">
-          <img src="/splash-logo.png" alt="" width={220} height={145} />
+          <img src="/splash-logo.png" alt="" width={220} height={145} fetchPriority="high" />
           <p>team hub</p>
         </div>
         {children}
