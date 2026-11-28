@@ -3,8 +3,9 @@ import { useState } from "react";
 
 type Idea = { idea: string; how: string | null; kind: string; seasonal: boolean };
 
-export default function IdeaCard({ ideas, today, add }: { ideas: Idea[]; today: string; add: (fd: FormData) => Promise<void> }) {
-  const [i, setI] = useState(() => Math.floor(Math.random() * Math.max(1, ideas.length)));
+export default function IdeaCard({ ideas, start, today, add }: { ideas: Idea[]; start: number; today: string; add: (fd: FormData) => Promise<void> }) {
+  // The server picks the first idea, so the page and the phone agree on it.
+  const [i, setI] = useState(start);
   const [planning, setPlanning] = useState(false);
   const [saved, setSaved] = useState(false);
   if (!ideas.length) return null;

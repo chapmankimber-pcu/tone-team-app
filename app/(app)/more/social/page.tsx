@@ -74,7 +74,7 @@ export default async function Page() {
       <Header title="Social media" sub="Ideas for what to post" />
       <main>
         <Back />
-        <IdeaCard ideas={fit} today={today} add={addPlan} />
+        <IdeaCard ideas={fit} start={Math.floor(Math.random() * Math.max(1, fit.length))} today={today} add={addPlan} />
         <a className="share-btn" href="/more/social/share">📸 Share my work with Tone</a>
 
         <div className="label">My posting goal this week</div>
@@ -127,7 +127,7 @@ export default async function Page() {
             const list = fit.filter((x) => x.kind === k);
             return list.length ? (
               <details key={k} className="ideas">
-                <summary><b>{k}s</b> <span className="note">({list.length})</span></summary>
+                <summary><b>{k === "Story" ? "Stories" : `${k}s`}</b> <span className="note">({list.length})</span></summary>
                 <ul>{list.map((x) => <li key={x.idea}>{x.idea}{x.seasonal && <span className="tag low">this month</span>}</li>)}</ul>
               </details>
             ) : null;
