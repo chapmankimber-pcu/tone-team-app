@@ -2,7 +2,7 @@ import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
-import { progress, type Enrollment, type Module, type Sub } from "@/lib/learn";
+import { progress, referenceTracks, type Enrollment, type Module, type Sub } from "@/lib/learn";
 
 type Person = { id: string; first_name: string; last_name: string };
 type Lib = { id: string; name: string; what: string | null; url: string | null; login: string | null; password: string | null; notes: string | null };
@@ -69,7 +69,7 @@ export default async function Page() {
 
         {mine.length > 0 && <><div className="label">My training</div>{mine.map(card)}</>}
         {!isManager && mine.length === 0 && (
-          <div className="card"><p style={{ margin: 0 }}>You&apos;re not on a training track right now. Your lessons and resources are below.</p></div>
+          <div className="card"><p style={{ margin: 0 }}>You&apos;re not on a training track right now. You can still look through your programs and the library below.</p></div>
         )}
 
         {others.length > 0 && (
@@ -80,6 +80,13 @@ export default async function Page() {
         )}
 
         {isManager && <a className="btn ghost" href="/more/learn/manage">Manage tracks, people and library</a>}
+
+        <div className="label">Programs</div>
+        <div className="card" style={{ padding: "4px 16px" }}>
+          {referenceTracks(me).map((t) => (
+            <a key={t} className="li" href={`/more/learn/track/${t}`}><span className="tx"><b>{T.get(t)}</b><small>See what&apos;s in it and open the lessons</small></span><span className="soft">›</span></a>
+          ))}
+        </div>
 
         <div className="label">Library</div>
         <div className="card" style={{ padding: "4px 16px" }}>

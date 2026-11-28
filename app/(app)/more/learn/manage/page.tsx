@@ -20,7 +20,7 @@ async function saveEnrollment(fd: FormData) {
   const sb = await guard();
   const row = {
     staff_id: s(fd, "staff_id"), track_id: s(fd, "track_id"), started_on: s(fd, "started_on") || undefined,
-    mentor_id: s(fd, "mentor_id") || null, notion_url: s(fd, "notion_url") || null, status: s(fd, "status") || "active",
+    mentor_ids: fd.getAll("mentor_ids").map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x)), notion_url: s(fd, "notion_url") || null, status: s(fd, "status") || "active",
   };
   const id = s(fd, "id");
   if (id) await sb.from("learn_enrollments").update(row).eq("id", id);
@@ -115,7 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="card" style={{ padding: "4px 16px" }}>
           {E.map((e) => (
             <details key={e.id} className="lib">
-              <summary><span className="tx"><b>{name(e.staff_id)} · {T.find((t) => t.id === e.track_id)?.name}</b><small>{e.status}{e.mentor_id ? ` · mentor ${name(e.mentor_id)}` : ""}</small></span></summary>
+              <summary><span className="tx"><b>{name(e.staff_id)} · {T.find((t) => t.id === e.track_id)?.name}</b><small>{e.status}{e.mentor_ids?.length ? ` · ${e.mentor_ids.map(name).join(", ")}` : ""}</small></span></summary>
               <form action={saveEnrollment} className="mform">
                 <input type="hidden" name="id" value={e.id} />
                 <input type="hidden" name="staff_id" value={e.staff_id} /><input type="hidden" name="track_id" value={e.track_id} />
@@ -123,7 +123,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <label>Started<input type="date" name="started_on" defaultValue={e.started_on} /></label>
                   <label>Status<select name="status" defaultValue={e.status}><option value="active">Active</option><option value="paused">Paused</option><option value="graduated">Graduated</option></select></label>
                 </div>
-                <label>Mentor (can see their progress)<select name="mentor_id" defaultValue={e.mentor_id ?? ""}><option value="">None</option>{mentors.map((p) => <option key={p.id} value={p.id}>{p.first_name}</option>)}</select></label>
+                <label>Mentors (can see their progress)</label>
+                <div className="checks">{mentors.map((p) => <label key={p.id}><input type="checkbox" name="mentor_ids" value={p.id} defaultChecked={e.mentor_ids?.includes(p.id)} />{p.first_name}</label>)}</div>
                 <label>Their Notion hub<input name="notion_url" type="url" defaultValue={e.notion_url ?? ""} placeholder="Link to their own Notion page" /></label>
                 <button className="btn">Save</button>
               </form>
@@ -138,8 +139,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </div>
               <div className="row2">
                 <label>Started<input type="date" name="started_on" /></label>
-                <label>Mentor<select name="mentor_id"><option value="">None</option>{mentors.map((p) => <option key={p.id} value={p.id}>{p.first_name}</option>)}</select></label>
               </div>
+              <label>Mentors</label>
+              <div className="checks">{mentors.map((p) => <label key={p.id}><input type="checkbox" name="mentor_ids" value={p.id} />{p.first_name}</label>)}</div>
               <label>Their Notion hub<input name="notion_url" type="url" placeholder="Link to their own Notion page" /></label>
               <button className="btn">Add</button>
             </form>

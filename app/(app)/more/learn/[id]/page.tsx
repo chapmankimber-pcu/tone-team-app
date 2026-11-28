@@ -20,7 +20,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     sb.from("learn_submissions").select("*").eq("enrollment_id", id).order("created_at", { ascending: false }),
     sb.from("learn_tracks").select("name, notion_url").eq("id", enr.track_id).single(),
     sb.from("staff").select("first_name, last_name").eq("id", enr.staff_id).single(),
-    enr.mentor_id ? sb.from("staff").select("first_name").eq("id", enr.mentor_id).single() : Promise.resolve({ data: null }),
+    enr.mentor_ids?.length ? sb.from("staff").select("first_name").in("id", enr.mentor_ids) : Promise.resolve({ data: [] as { first_name: string }[] }),
   ]);
   const M = (mods ?? []) as Module[];
   const S = (subs ?? []) as Sub[];
@@ -36,7 +36,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <main>
         <Back href="/more/learn" label="Learn" />
         <div className="card">
-          <div className="r2"><small className="soft">Signed off</small>{mentor && <small className="soft">Mentor: {mentor.first_name}</small>}</div>
+          <div className="r2"><small className="soft">Signed off</small>{mentor?.length ? <small className="soft">Mentor{mentor.length > 1 ? "s" : ""}: {mentor.map((x) => x.first_name).join(", ")}</small> : null}</div>
           <div className="r2"><span className="big-num">{p.done} <small className="soft" style={{ font: "400 18px var(--sans)" }}>of {p.total}</small></span><small className="soft">Since {stamp(enr.started_on + "T12:00:00Z").split(",")[0]}</small></div>
           <div className="bar g"><i style={{ width: `${Math.max(2, p.pct)}%` }} /></div>
         </div>

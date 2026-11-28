@@ -11,7 +11,7 @@ export type Sub = {
   status: "uploading" | "submitted" | "passed" | "redo" | "done"; review_note: string | null; reviewed_at: string | null; created_at: string;
 };
 export type Enrollment = {
-  id: string; staff_id: string; track_id: string; started_on: string; mentor_id: string | null;
+  id: string; staff_id: string; track_id: string; started_on: string; mentor_ids: string[];
   notion_url: string | null; status: "active" | "paused" | "graduated";
 };
 
@@ -64,6 +64,13 @@ export function sections(mods: Module[]): [string, Module[]][] {
     else out.push([name, [m]]);
   }
   return out;
+}
+
+/** Which tracks someone can open as reference, by role (Kimber 2026-11-28: everyone sees their role's material). */
+export function referenceTracks(me: { role: string; is_trainer: boolean }): string[] {
+  if (me.role === "manager") return ["stylist", "associate", "support", "trainer"];
+  const t = me.role === "support" ? ["support"] : ["stylist", "associate"];
+  return me.is_trainer ? [...t, "trainer"] : t;
 }
 
 export const name = (s: { first_name: string; last_name?: string } | null | undefined) => (s ? s.first_name : "Someone");
