@@ -206,3 +206,10 @@ export async function clientName(clientId: string): Promise<string> {
     return "Guest";
   }
 }
+
+/** Field names of one product record (keys only), for the sync's field check. */
+export async function productShape(): Promise<string> {
+  const r = await phorest<{ _embedded?: { products?: Record<string, unknown>[] } }>("/product?size=1");
+  const p = r._embedded?.products?.[0];
+  return p ? Object.entries(p).map(([k, v]) => `${k}:${Array.isArray(v) ? "array" : typeof v}`).sort().join(",") : "none";
+}
