@@ -41,20 +41,15 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <img src="/tone-logo.png" alt="Tone Salon" className="login-logo" />
       <h1>Welcome to Tone</h1>
       {sp.sent ? (
-        <form action={verifyCode} className="card">
-          <p style={{ marginTop: 0 }}>We emailed you a code. Type it here to stay in the app.</p>
-          <input type="hidden" name="email" value={sp.email ?? ""} />
-          <label htmlFor="code">Code from the email</label>
-          <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" required />
-          <button className="btn">Sign in</button>
-          {sp.e === "code" && <p className="warn">That code didn&apos;t work. Check it, or send a new one.</p>}
-          <p className="note" style={{ marginBottom: 0 }}>You stay signed in on this phone after this. <a href="/login">Send a new code</a></p>
-        </form>
+        <div className="card">
+          <p style={{ margin: 0 }}>Check your email for a sign-in link. After you tap it once, you stay signed in on that phone.</p>
+          {/* Code sign-in (verifyCode) turns on once the email shows a code: that needs custom email sending (SMTP) in Supabase. */}
+        </div>
       ) : (
         <form action={sendLink} className="card">
           <label htmlFor="email">Your email</label>
           <input id="email" name="email" type="email" autoComplete="email" required />
-          <button className="btn">Email me a sign-in code</button>
+          <button className="btn">Email me a sign-in link</button>
           {sp.e === "notteam" && <p className="warn">That email isn&apos;t on the Tone team list. Ask Kimber to add you.</p>}
         </form>
       )}
