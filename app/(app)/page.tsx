@@ -7,10 +7,11 @@ export default async function Home() {
   const me = (await getMe())!;
   const sb = await supabaseServer();
   const today = todayISO();
-  const [{ data: ev }, { data: ann }, { data: quotes }] = await Promise.all([
+  const [{ data: ev }, { data: ann }, { data: quotes }, { data: amen }] = await Promise.all([
     sb.from("events").select("title, starts_at, all_day").eq("show_countdown", true).gte("starts_at", today).order("starts_at").limit(1).maybeSingle(),
     sb.from("announcements").select("title, body, posted_at").order("posted_at", { ascending: false }).limit(1).maybeSingle(),
     sb.from("quotes").select("text, author").order("sort"),
+    sb.from("amenities").select("section, item, options").order("section").order("sort"),
   ]);
   // Team Apple Calendar (view only). The private feed link lives in the settings table, not in code.
   let cal: CalEvent[] | null = null;
@@ -60,6 +61,25 @@ export default async function Home() {
                   <span className="m">{calWhen(e)}</span>
                 </div>
               )) : <p style={{ margin: 0 }}>Nothing on the team calendar yet.</p>}
+            </div>
+          </>
+        )}
+        {amen && amen.length > 0 && (
+          <>
+            <div className="label">Amenities menu</div>
+            <div className="card">
+              <p className="note" style={{ margin: "0 0 4px" }}>All complimentary. Offer every guest a drink and a snack.</p>
+              {(["Drinks", "Snacks"] as const).map((sec) => (
+                <div key={sec}>
+                  <div className="amen-h">{sec}</div>
+                  {amen.filter((a) => a.section === sec).map((a) => (
+                    <div className="item" key={a.item}>
+                      <span>{a.item}</span>
+                      {a.options && <span className="m">{a.options}</span>}
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           </>
         )}

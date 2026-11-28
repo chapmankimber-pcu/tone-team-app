@@ -1,12 +1,12 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { clientName, lastClientStatus, productShape, listAppointments, listStaff, rebookForDay, salesTotals } from "@/lib/phorest";
+import { clientName, lastClientStatus, productShape, retentionByStylist, listAppointments, listStaff, rebookForDay, salesTotals } from "@/lib/phorest";
 import { todayISO } from "@/lib/dates";
 import { upcomingEvents } from "@/lib/calendar";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
 
-export type SyncResult = { ok: true; calendar: string; shape: string; products: string; nameWorks: boolean | string | null; phorestStaff: number; linked: number; sales: number; rebook: number } | { ok: false; step: string; error: string };
+export type SyncResult = { ok: true; retention: number; calendar: string; shape: string; products: string; nameWorks: boolean | string | null; phorestStaff: number; linked: number; sales: number; rebook: number } | { ok: false; step: string; error: string };
 
 /** Pull from Phorest and store totals. Every run is logged in sync_runs. */
 export async function runSync(days = 3): Promise<SyncResult> {
@@ -67,6 +67,20 @@ async function sync(db: ReturnType<typeof supabaseAdmin>, mark: (s: string) => P
     .map((r) => ({ staff_id: idFor.get(r.staffId)!, day: yesterday, visits: r.visits, rebooked: r.rebooked }));
   if (rebookRows.length) await db.from("daily_rebook").upsert(rebookRows);
 
+  // 4. Guest retention: guests first seen 180-91 days ago, did they return to the same stylist within 90 days?
+  await mark("retention");
+  const wStart = addDays(today, -180), wEnd = addDays(today, -91);
+  const past = [];
+  for (let m = 0; m < 6; m++) {
+    const from = addDays(wStart, m * 30), to = addDays(wStart, m * 30 + 29);
+    past.push(...(await listAppointments(from, to < yesterday ? to : yesterday)));
+  }
+  const ret = retentionByStylist(past, wStart, wEnd);
+  const retRows = [...ret.entries()]
+    .filter(([pid]) => idFor.has(pid))
+    .map(([pid, r]) => ({ staff_id: idFor.get(pid)!, as_of: today, window_start: wStart, window_end: wEnd, guests: r.guests, returned: r.returned }));
+  if (retRows.length) await db.from("stylist_retention").upsert(retRows);
+
   // Field-name check (keys only, never values) so page code can be verified against real data.
   const sample = future.find((a) => a.clientId);
   const shape = sample ? Object.keys(sample).sort().join(",") : "none";
@@ -75,7 +89,7 @@ async function sync(db: ReturnType<typeof supabaseAdmin>, mark: (s: string) => P
   const products = await productShape().catch((e) => String(e));
   const { data: calSetting } = await db.from("settings").select("value").eq("key", "team_calendar_url").maybeSingle();
   const calendar = calSetting?.value ? await upcomingEvents(calSetting.value, 50).then((e) => `${e.length} upcoming`).catch((e) => String(e)) : "not set";
-  return { calendar, shape, products, nameWorks, phorestStaff: phorestStaff.length, linked: idFor.size, sales: salesRows.length, rebook: rebookRows.length };
+  return { retention: retRows.length, calendar, shape, products, nameWorks, phorestStaff: phorestStaff.length, linked: idFor.size, sales: salesRows.length, rebook: rebookRows.length };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;

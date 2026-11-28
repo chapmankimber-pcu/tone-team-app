@@ -224,3 +224,30 @@ export async function productShape(): Promise<string> {
   const p = r._embedded?.products?.[0];
   return p ? Object.entries(p).map(([k, v]) => `${k}:${Array.isArray(v) ? "array" : typeof v}`).sort().join(",") : "none";
 }
+
+/**
+ * Guest retention per stylist (Tone's rule, Kimber 2026-11-27): a guest is retained if they
+ * come back to the SAME stylist within 90 days of a visit. Each guest counts once, using their
+ * first visit in the window. The window ends 90 days ago so every guest had a full 90 days.
+ */
+export function retentionByStylist(appts: Appointment[], windowStart: string, windowEnd: string) {
+  const live = appts.filter((a) => a.activationState !== "CANCELED" && !a.deleted && a.clientId);
+  const byPair = new Map<string, string[]>(); // staff|client -> visit dates
+  for (const a of live) {
+    const k = `${a.staffId}|${a.clientId}`;
+    byPair.set(k, [...(byPair.get(k) ?? []), a.appointmentDate]);
+  }
+  const plus90 = (d: string) => new Date(Date.parse(d) + 90 * 86400000).toISOString().slice(0, 10);
+  const out = new Map<string, { guests: number; returned: number }>();
+  for (const [k, dates] of byPair) {
+    const days = [...new Set(dates)].sort();
+    const first = days.find((d) => d >= windowStart && d <= windowEnd);
+    if (!first) continue;
+    const staffId = k.split("|")[0];
+    const r = out.get(staffId) ?? { guests: 0, returned: 0 };
+    r.guests++;
+    if (days.some((d) => d > first && d <= plus90(first))) r.returned++;
+    out.set(staffId, r);
+  }
+  return out;
+}
