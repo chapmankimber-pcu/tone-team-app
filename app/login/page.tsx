@@ -28,7 +28,7 @@ async function verifyCode(form: FormData) {
   if (!email || token.length < 6) redirect(`${back}&e=code`);
   const sb = await supabaseServer();
   const { data, error } = await sb.auth.verifyOtp({ email, token, type: "email" });
-  if (error || !data.user?.email) redirect(`${back}&e=code`);
+  if (error || !data.user?.email) redirect(`${back}&e=${error && /expired/i.test(error.message) ? "expired" : "code"}`);
   if (!(await linkStaff(data.user.id, data.user.email))) {
     await sb.auth.signOut();
     redirect("/login?e=notteam");
@@ -49,7 +49,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
           <label htmlFor="code">Code from the email</label>
           <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" required />
           <button className="btn">Sign in</button>
-          {sp.e === "code" && <p className="warn">That code didn&apos;t work. Check it, or send a new one.</p>}
+          {sp.e === "code" && <p className="warn">That code didn&apos;t work. Each code works once, and only the newest email&apos;s code counts. Send a new one if you&apos;re not sure.</p>}
+          {sp.e === "expired" && <p className="warn">That code has expired or was already used. Send a new one and use the newest email.</p>}
           <p className="note" style={{ marginBottom: 0 }}>You stay signed in on this phone after this. <a href="/login">Send a new code</a></p>
         </form>
       ) : (
