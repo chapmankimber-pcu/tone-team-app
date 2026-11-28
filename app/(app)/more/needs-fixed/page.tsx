@@ -3,6 +3,7 @@ import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
+import { notify } from "@/lib/push";
 
 const LABEL: Record<string, string> = { open: "Reported", in_progress: "In progress", fixed: "Fixed" };
 
@@ -13,6 +14,7 @@ async function report(fd: FormData) {
   if (!me || !what) return;
   const sb = await supabaseServer();
   await sb.from("fix_requests").insert({ what, reported_by: me.id });
+  await notify({ roles: ["manager", "support"] }, { title: "Needs fixed", body: `${me.first_name}: ${what}`, url: "/more/needs-fixed" });
   revalidatePath("/more/needs-fixed");
 }
 async function setStatus(fd: FormData) {

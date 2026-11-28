@@ -6,6 +6,7 @@ import ExtForm from "@/components/ExtForm";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
 import { TAX } from "@/lib/extensions";
+import { notify } from "@/lib/push";
 
 const STEPS = ["requested", "ordered", "arrived", "installed"];
 const n = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace(/[$,]/g, "")) || 0;
@@ -24,6 +25,7 @@ async function order(fd: FormData) {
     paid_status: String(fd.get("paid_status")), amount_paid: fd.get("amount_paid") ? n(fd.get("amount_paid")) : null,
     note: String(fd.get("note") ?? "").trim() || null,
   });
+  await notify({ roles: ["manager", "support"] }, { title: "Extensions order", body: `${me.first_name}: ${String(fd.get("brand"))} for ${String(fd.get("guest") ?? "").trim()}`, url: "/more/extensions" });
   redirect("/more/extensions?sent=1");
 }
 async function advance(fd: FormData) {
@@ -31,7 +33,8 @@ async function advance(fd: FormData) {
   const me = await getMe();
   if (!me || me.role === "stylist") return;
   const sb = await supabaseServer();
-  await sb.from("extension_orders").update({ status: String(fd.get("status")) }).eq("id", String(fd.get("id")));
+  const { data: o } = await sb.from("extension_orders").update({ status: String(fd.get("status")) }).eq("id", String(fd.get("id"))).select("staff_id, guest_label, brand, status").single();
+  if (o && (o.status === "ordered" || o.status === "arrived")) await notify({ staffIds: [o.staff_id] }, { title: `Extensions ${o.status}`, body: `${o.brand} for ${o.guest_label}`, url: "/more/extensions" });
   revalidatePath("/more/extensions");
 }
 

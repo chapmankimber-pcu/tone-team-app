@@ -4,6 +4,7 @@ import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { runSync } from "@/lib/sync";
 import Icon from "@/components/Icon";
 import { QUICK } from "@/lib/quickLinks";
+import PushToggle from "@/components/PushToggle";
 
 export const maxDuration = 300; // "Sync now" waits for the Phorest export
 
@@ -31,6 +32,7 @@ export default async function Page() {
     <>
       <Header title="More" sub="Forms and links" />
       <main>
+        <PushToggle />
         <div className="q" style={{ marginBottom: 16 }}>
           {QUICK.map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
           <a href="/announcements">📣 Announcements</a>

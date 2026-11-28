@@ -3,6 +3,7 @@ import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
+import { notify } from "@/lib/push";
 
 const QS = [
   ["focus", "What would you like to focus on?", "Schedule, price increases, service menu, new ideas"],
@@ -19,6 +20,7 @@ async function send(fd: FormData) {
   const topics = QS.map(([k, q]) => { const a = String(fd.get(k) ?? "").trim(); return a ? `${q}\n${a}` : ""; }).filter(Boolean).join("\n\n");
   const sb = await supabaseServer();
   await sb.from("one_on_one_requests").insert({ staff_id: me.id, meet: String(fd.get("meet")), topics: topics || null });
+  await notify({ roles: ["manager"] }, { title: "1:1 request", body: `${me.first_name} would like a 1:1 (${String(fd.get("meet"))})`, url: "/more/one-on-one" });
   redirect("/more/one-on-one?sent=1");
 }
 

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Tone Team",
   description: "Tone Salon team hub",
   appleWebApp: { capable: true, title: "Tone", statusBarStyle: "default" },
-  icons: { apple: "/tone-logo.png" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { themeColor: "#fffcf8", width: "device-width", initialScale: 1 };
 
