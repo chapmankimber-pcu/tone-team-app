@@ -1,0 +1,71 @@
+import { revalidatePath } from "next/cache";
+import Header from "@/components/Header";
+import Back from "@/components/Back";
+import { getMe, supabaseServer } from "@/lib/supabase/server";
+import { stamp } from "@/lib/dates";
+
+const LISTS = ["Supplies", "Backbar", "Retail"] as const;
+const WHERE = ["Costco", "Davines order", "Salon supply order", "Amazon", "Other"];
+
+async function add(fd: FormData) {
+  "use server";
+  const me = await getMe();
+  const item = String(fd.get("item") ?? "").trim();
+  if (!me || !item) return;
+  const sb = await supabaseServer();
+  await sb.from("shopping_items").insert({ list: String(fd.get("list")), item, where_to_buy: String(fd.get("where")), level: String(fd.get("level")), added_by: me.id });
+  revalidatePath("/more/shopping");
+}
+async function bought(fd: FormData) {
+  "use server";
+  const sb = await supabaseServer();
+  const undo = fd.get("undo") === "1";
+  await sb.from("shopping_items").update({ bought_at: undo ? null : new Date().toISOString() }).eq("id", String(fd.get("id")));
+  revalidatePath("/more/shopping");
+}
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const list = (LISTS as readonly string[]).includes(sp.list) ? sp.list : "Supplies";
+  await getMe();
+  const sb = await supabaseServer();
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();
+  const { data: items } = await sb.from("shopping_items").select("id, item, where_to_buy, level, added_at, bought_at, staff:added_by(first_name)").eq("list", list).or(`bought_at.is.null,bought_at.gte.${since}`).order("added_at");
+  const groups = [...new Set((items ?? []).map((i) => i.where_to_buy ?? "Other"))];
+  return (
+    <>
+      <Header title="Shopping list" sub="Grouped by where to buy" />
+      <main>
+        <Back />
+        <nav className="seg">{LISTS.map((l) => <a key={l} className="segbtn" href={`/more/shopping?list=${l}`} aria-pressed={l === list}>{l}</a>)}</nav>
+        <form action={add} className="card">
+          <input type="hidden" name="list" value={list} />
+          <label htmlFor="i" style={{ marginTop: 0 }}>What&apos;s running low? ({list})</label>
+          <input id="i" name="item" placeholder="Coffee pods, toilet paper…" required />
+          <div className="row2">
+            <div><label htmlFor="w">Where to buy</label><select id="w" name="where">{WHERE.map((w) => <option key={w}>{w}</option>)}</select></div>
+            <div><label htmlFor="lv">How low?</label><select id="lv" name="level"><option value="Low">Running low</option><option value="Out">All out</option></select></div>
+          </div>
+          <button className="btn">Add to list</button>
+        </form>
+        {groups.length ? groups.map((g) => (
+          <div key={g}>
+            <div className="label">{g}</div>
+            <div className="card">
+              {(items ?? []).filter((i) => (i.where_to_buy ?? "Other") === g).map((i) => (
+                <form action={bought} className={`li ${i.bought_at ? "off" : ""}`} key={i.id}>
+                  <input type="hidden" name="id" value={i.id} />
+                  <input type="hidden" name="undo" value={i.bought_at ? "1" : "0"} />
+                  <button className="minibtn" style={{ margin: 0 }} aria-label={i.bought_at ? "Undo bought" : "Mark bought"}>{i.bought_at ? "↺" : "✓"}</button>
+                  <span className="tx"><b>{i.item}</b><small>Flagged by {(i.staff as unknown as { first_name: string } | null)?.first_name ?? "someone"} · {stamp(i.added_at)}{i.bought_at ? ` · bought ${stamp(i.bought_at)}` : ""}</small></span>
+                  <span className={`tag ${i.level === "Out" ? "hot" : "low"}`}>{i.level}</span>
+                </form>
+              ))}
+            </div>
+          </div>
+        )) : <p className="note">Nothing on the {list} list.</p>}
+        <p className="note">Tap ✓ when it&apos;s bought. Bought items drop off after 3 days.</p>
+      </main>
+    </>
+  );
+}

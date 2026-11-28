@@ -105,3 +105,16 @@ form label { display: block; margin: 10px 0 4px; font-size: 14px; }
 .q svg { width: 22px; height: 22px; stroke: var(--brand); fill: none; stroke-width: 1.6; flex: none; }
 .ann .more { display: inline-block; margin-top: 8px; font-weight: 600; font-size: 14px; color: var(--ink); }
 .ann .r { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--soft); }
+.li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.li:last-child { border-bottom: 0; }
+.li .tx { flex: 1; display: flex; flex-direction: column; }
+.li .tx small { color: var(--soft); font-size: 13px; }
+.li.off .tx b { text-decoration: line-through; color: var(--soft); }
+.li input[type=checkbox], label.check input { width: 22px; height: 22px; flex: none; accent-color: var(--brand); }
+label.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tot { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-top: 12px; font-size: 15px; }
+.tot .big { font-weight: 700; font-size: 17px; }
+.inline { display: inline; }
+.minibtn { font: 600 13px var(--sans); border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 6px 12px; cursor: pointer; margin: 6px 6px 0 0; }
+.minibtn.dark { background: var(--brand); color: var(--cream); border-color: var(--brand); }
