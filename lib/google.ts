@@ -21,7 +21,14 @@ export async function setSetting(key: string, value: string) {
 
 export async function googleClient(): Promise<{ id: string; secret: string } | null> {
   const v = await getSetting("google_client");
-  return v ? JSON.parse(v) : null;
+  if (!v) return null;
+  const c = JSON.parse(v) as { id: string; secret: string };
+  return { id: cleanId(c.id), secret: c.secret.trim() };
+}
+
+/** iPhone paste can add "https://" or spaces to the Client ID. Strip them. */
+export function cleanId(id: string) {
+  return id.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").replace(/\s+/g, "");
 }
 
 export async function driveStatus() {

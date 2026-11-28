@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
-import { driveStatus, setSetting, REDIRECT } from "@/lib/google";
+import { cleanId, driveStatus, setSetting, REDIRECT } from "@/lib/google";
 import { KINDS } from "@/lib/social";
 
 const ROLES = [["stylist", "Stylists"], ["support", "Front desk"], ["manager", "Managers"]] as const;
@@ -16,7 +16,7 @@ async function mustManage() {
 async function saveClient(fd: FormData) {
   "use server";
   await mustManage();
-  const id = String(fd.get("client_id") ?? "").trim();
+  const id = cleanId(String(fd.get("client_id") ?? ""));
   const secret = String(fd.get("client_secret") ?? "").trim();
   if (!id.endsWith(".apps.googleusercontent.com") || secret.length < 10) redirect("/more/social/manage?drive=badclient#drive");
   await setSetting("google_client", JSON.stringify({ id, secret }));
