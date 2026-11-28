@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/supabase/server";
 import TabBar from "@/components/TabBar";
+import SwListener from "@/components/SwListener";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
@@ -9,6 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app">
       {children}
       <TabBar />
+      <SwListener />
     </div>
   );
 }

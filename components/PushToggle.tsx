@@ -19,7 +19,7 @@ export default function PushToggle() {
       const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone;
       if (!("serviceWorker" in navigator) || !("PushManager" in window)) return setSt(ios && !standalone ? "ios-install" : "unsupported");
       if (Notification.permission === "denied") return setSt("blocked");
-      const reg = await navigator.serviceWorker.register("/sw.js");
+      const reg = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
       const sub = await reg.pushManager.getSubscription();
       setSt(sub ? "on" : "off");
     })().catch(() => setSt("unsupported"));
@@ -30,7 +30,7 @@ export default function PushToggle() {
     try {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") return setSt(perm === "denied" ? "blocked" : "off");
-      const reg = await navigator.serviceWorker.register("/sw.js");
+      const reg = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
       await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(await publicKey()) });
       const ok = await saveSub(JSON.parse(JSON.stringify(sub)));
