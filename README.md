@@ -24,3 +24,5 @@ Live on Vercel (project tone-team-app). Pushing to `main` deploys automatically.
 
 Each run writes a row to `sync_runs` (step reached, ok, and counts or the error).
 In Supabase SQL editor: `select * from sync_runs order by id desc limit 5;`
+
+After changing any environment variable in Vercel, redeploy (Deployments › latest › Redeploy, or push a commit). Running deployments keep the old values.
