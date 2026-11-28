@@ -8,5 +8,5 @@ export const QUICK = [
   { slug: "duties", label: "Opening & closing", icon: "list" },
   { slug: "needs-fixed", label: "Needs fixed", icon: "wrench" },
   { slug: "social", label: "Social media", icon: "camera" },
-  { slug: "learn", label: "Learn", icon: "learn" },
+  { slug: "learn", label: "Learn", icon: "learn" }, // education hub: /more/learn (real page, not the placeholder)
 ] as const;
