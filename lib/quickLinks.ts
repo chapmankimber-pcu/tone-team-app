@@ -7,4 +7,5 @@ export const QUICK = [
   { slug: "one-on-one", label: "Request a 1:1", icon: "chat" },
   { slug: "duties", label: "Opening & closing", icon: "list" },
   { slug: "needs-fixed", label: "Needs fixed", icon: "wrench" },
+  { slug: "social", label: "Social media", icon: "camera" },
 ] as const;

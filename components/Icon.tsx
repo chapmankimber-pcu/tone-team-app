@@ -4,6 +4,7 @@ const I: Record<string, string> = {
   hair: '<path d="M8 3c-2 6 2 8 0 18M12 3c-2 6 2 8 0 18M16 3c-2 6 2 8 0 18"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   wrench: '<path d="M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z"/>',
 };
 export default function Icon({ name }: { name: string }) {
