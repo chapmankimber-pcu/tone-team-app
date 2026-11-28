@@ -10,9 +10,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const me = (await getMe())!;
   if (!referenceTracks(me).includes(id)) notFound();
   const sb = await supabaseServer();
-  const [{ data: track }, { data: mods }] = await Promise.all([
+  const [{ data: track }, { data: mods }, { data: mine }] = await Promise.all([
     sb.from("learn_tracks").select("name, blurb, notion_url").eq("id", id).maybeSingle(),
     sb.from("learn_modules").select("*").eq("track_id", id).eq("active", true).order("sort"),
+    sb.from("learn_enrollments").select("id").eq("track_id", id).eq("staff_id", me.id).neq("status", "graduated").maybeSingle(),
   ]);
   if (!track) notFound();
   return (
@@ -20,6 +21,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <Header title={track.name} sub={track.blurb ?? "Reference"} />
       <main>
         <Back href="/more/learn" label="Learn" />
+        {mine && <a className="btn" href={`/more/learn/${mine.id}`}>Go to my training to submit test-outs</a>}
         {track.notion_url && (
           <a className="card ntn" href={track.notion_url} target="_blank" rel="noreferrer"><i>N</i><span>Open the {track.name} program in Notion</span></a>
         )}
