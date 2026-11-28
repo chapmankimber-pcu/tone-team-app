@@ -6,12 +6,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 function Bar() {
   const path = usePathname();
   const search = useSearchParams().toString();
-  const [on, setOn] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "start" | "run" | "done">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const obs = useRef<MutationObserver | null>(null);
 
   const stop = () => {
-    setOn(false);
+    setPhase((p) => (p === "idle" ? p : "done"));
+    setTimeout(() => setPhase((p) => (p === "done" ? "idle" : p)), 350);
     if (timer.current) clearTimeout(timer.current);
     obs.current?.disconnect();
   };
@@ -21,7 +22,8 @@ function Bar() {
 
   useEffect(() => {
     const start = (watchDom: boolean) => {
-      setOn(true);
+      setPhase("start");
+      requestAnimationFrame(() => requestAnimationFrame(() => setPhase("run")));
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(stop, 20000); // never spin forever
       obs.current?.disconnect();
@@ -50,7 +52,8 @@ function Bar() {
     return () => { document.removeEventListener("click", onClick, true); document.removeEventListener("submit", onSubmit, true); };
   }, []);
 
-  return <div className={`loadbar ${on ? "on" : ""}`} role="progressbar" aria-hidden={!on} aria-label="Loading" />;
+  // Fills quickly at first, then slows near 90% until the page arrives, then snaps to 100%.
+  return <div className={`loadbar ${phase}`} role="progressbar" aria-hidden={phase === "idle"} aria-label="Loading"><i /></div>;
 }
 
 export default function LoadingBar() {
