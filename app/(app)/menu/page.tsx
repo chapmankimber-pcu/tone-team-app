@@ -1,10 +1,22 @@
 import Header from "@/components/Header";
+import MenuView from "@/components/MenuView";
+import { listProducts, listServices } from "@/lib/phorest";
 
-export default function Page() {
-  return (
-    <>
-      <Header title="Menu" sub="Coming next" />
-      <main><p className="note">This page is being built. You approved the design in the preview.</p></main>
-    </>
-  );
+export default async function Page() {
+  try {
+    const [services, products] = await Promise.all([listServices(), listProducts()]);
+    return (
+      <>
+        <Header title="Menu" sub="Services and products" />
+        <main><MenuView services={services} products={products} /></main>
+      </>
+    );
+  } catch {
+    return (
+      <>
+        <Header title="Menu" sub="Services and products" />
+        <main><p className="warn">Couldn&apos;t reach Phorest just now. Try again in a minute.</p></main>
+      </>
+    );
+  }
 }

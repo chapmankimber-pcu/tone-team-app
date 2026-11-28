@@ -23,8 +23,13 @@ function branchUrl(path: string): string {
   return `${BASE}/business/${BUSINESS_ID}/branch/${BRANCH_ID}${path}`;
 }
 
-async function phorest<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(branchUrl(path), { ...init, headers: headers(), cache: "no-store" });
+/** `cacheSeconds` lets pages reuse a recent answer instead of calling Phorest on every view. */
+async function phorest<T>(path: string, init?: RequestInit, cacheSeconds?: number): Promise<T> {
+  const res = await fetch(branchUrl(path), {
+    ...init,
+    headers: headers(),
+    ...(cacheSeconds ? { next: { revalidate: cacheSeconds } } : { cache: "no-store" as const }),
+  });
   if (res.status === 401) {
     // Shape only, never the values: helps spot a mistyped secret.
     const u = env("PHOREST_USERNAME"), p = env("PHOREST_PASSWORD");
@@ -148,4 +153,49 @@ export function rebookForDay(day: string, todays: Appointment[], future: Appoint
     visits: clients.size,
     rebooked: [...clients].filter((c) => booked.has(`${staffId}|${c}`)).length,
   }));
+}
+
+// ---------- Live reads for pages (cached briefly, nothing stored) ----------
+
+export type Service = { name: string; category: string; price: number; minutes: number };
+
+export async function listServices(): Promise<Service[]> {
+  type Raw = { name: string; categoryName?: string; price?: number; duration?: number; archived?: boolean };
+  const r = await phorest<{ _embedded?: { services?: Raw[] } }>("/service?size=200", undefined, 3600);
+  return (r._embedded?.services ?? [])
+    .filter((s) => !s.archived && s.categoryName !== "INTERNAL USE ONLY")
+    .map((s) => ({ name: s.name, category: (s.categoryName ?? "Other").trim(), price: s.price ?? 0, minutes: s.duration ?? 0 }));
+}
+
+export type Product = { name: string; brand: string; category: string; price: number };
+
+export async function listProducts(): Promise<Product[]> {
+  type Raw = { name: string; brandName?: string; categoryName?: string; price?: number; archived?: boolean };
+  const r = await phorest<{ _embedded?: { products?: Raw[] } }>("/product?size=200", undefined, 3600);
+  return (r._embedded?.products ?? [])
+    .filter((p) => !p.archived)
+    .map((p) => ({ name: p.name, brand: (p.brandName ?? "").trim(), category: (p.categoryName ?? "Other").trim(), price: p.price ?? 0 }));
+}
+
+/** Appointments for a date range, cached 2 minutes so the Today tab stays quick. */
+export async function appointmentsCached(from: string, to: string): Promise<Appointment[]> {
+  const out: Appointment[] = [];
+  for (let page = 0; ; page++) {
+    const r = await phorest<{ _embedded?: { appointments?: Appointment[] }; page: { totalPages: number } }>(
+      `/appointment?from_date=${from}&to_date=${to}&size=200&page=${page}`, undefined, 120,
+    );
+    out.push(...(r._embedded?.appointments ?? []));
+    if (page + 1 >= r.page.totalPages) break;
+  }
+  return out;
+}
+
+/** Guest name for the Today tab. Shown on screen only, never stored. */
+export async function clientName(clientId: string): Promise<string> {
+  try {
+    const c = await phorest<{ firstName?: string; lastName?: string }>(`/client/${clientId}`, undefined, 3600);
+    return [c.firstName, c.lastName].filter(Boolean).join(" ").trim() || "Guest";
+  } catch {
+    return "Guest";
+  }
 }
