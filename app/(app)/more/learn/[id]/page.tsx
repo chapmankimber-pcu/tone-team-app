@@ -27,6 +27,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const own = enr.staff_id === me.id;
   const p = progress(M, S);
   const notion = enr.notion_url || track?.notion_url;
+  // Someone with their own Notion hub works in that copy, so lessons open there. Deep links only point into the master.
+  const lessonUrl = (m: Module) => enr.notion_url || m.notion_url || track?.notion_url || null;
   const next = M.find((m) => !moduleState(m, S).done);
   const redos = M.map((m) => ({ m, st: moduleState(m, S) })).filter((x) => x.st.redo);
 
@@ -45,7 +47,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="card" style={{ marginTop: 10 }}>
             <small className="soft">Up next</small>
             <div style={{ font: "400 19px/1.25 var(--serif)", margin: "2px 0 8px" }}>{next.title}</div>
-            {(next.notion_url || notion) && <a className="ntn" href={next.notion_url || notion!} target="_blank" rel="noreferrer"><i>N</i><span>Open the lesson in Notion</span></a>}
+            {lessonUrl(next) && <a className="ntn" href={lessonUrl(next)!} target="_blank" rel="noreferrer"><i>N</i><span>Open the lesson in Notion</span></a>}
           </div>
         )}
 
@@ -63,7 +65,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 return (
                   <div key={m.id} className="li">
                     <span className="tx">
-                      <b>{m.title}</b>
+                      {lessonUrl(m) ? <a href={lessonUrl(m)!} target="_blank" rel="noreferrer"><b>{m.title}</b></a> : <b>{m.title}</b>}
                       {m.kind === "model" ? (
                         <span className="dots">
                           {Array.from({ length: st.needed }, (_, i) => (

@@ -214,3 +214,5 @@ a.li { color: var(--ink); text-decoration: none; }
 .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .shots a { display: block; color: var(--soft); font-size: 13px; text-decoration: none; }
 .shots img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 12px; background: var(--tint); display: block; margin-bottom: 4px; }
+.li .tx > a { color: inherit; text-decoration: none; }
+.li .tx > a b { text-decoration: underline; text-decoration-color: rgba(58,48,43,.25); text-underline-offset: 3px; }
