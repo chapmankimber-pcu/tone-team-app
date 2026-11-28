@@ -2,10 +2,11 @@
 import { useState } from "react";
 import type { Product, Service } from "@/lib/phorest";
 import { REBOOK_WEEKS, nice } from "@/lib/menu";
+import { CONCERNS, hiddenFromFinder, tagsFor } from "@/lib/productTags";
 
 const money = (n: number) => "$" + (Number.isInteger(n) ? n : n.toFixed(2));
 
-export default function MenuView({ services, products }: { services: Service[]; products: Product[] }) {
+export default function MenuView({ services, products: all, isManager }: { services: Service[]; products: Product[]; isManager: boolean }) {
   const [tab, setTab] = useState<"Services" | "Products">("Services");
   const [cat, setCat] = useState("All");
   const [pcat, setPcat] = useState("All");
@@ -13,7 +14,16 @@ export default function MenuView({ services, products }: { services: Service[]; 
   const query = q.trim().toLowerCase();
 
   const cats = [...new Set(services.map((s) => s.category))];
-  const pcats = [...new Set(products.map((p) => p.category))].sort();
+  const products = all
+    .filter((p) => !hiddenFromFinder(p.name, p.brand, p.category))
+    .map((p) => ({ ...p, tags: tagsFor(p.name, p.category) }));
+  const UNTAGGED = "No tag yet";
+  const concerns = [
+    ...CONCERNS.filter((c) => products.some((p) => p.tags.includes(c))),
+    ...(isManager && products.some((p) => !p.tags.length) ? [UNTAGGED] : []),
+  ];
+  const fits = (p: (typeof products)[number]) =>
+    pcat === "All" || (pcat === UNTAGGED ? !p.tags.length : p.tags.includes(pcat));
 
   return (
     <>
@@ -56,24 +66,24 @@ export default function MenuView({ services, products }: { services: Service[]; 
       ) : (
         <>
           <div className="chips">
-            {["All", ...pcats].map((c) => (
-              <button key={c} aria-pressed={c === pcat} onClick={() => setPcat(c)}>{c === "All" ? "All" : nice(c)}</button>
+            {["All", ...concerns].map((c) => (
+              <button key={c} aria-pressed={c === pcat} onClick={() => setPcat(c)}>{c}</button>
             ))}
           </div>
           <div className="card">
             {products
-              .filter((p) => (pcat === "All" || p.category === pcat) && p.name.toLowerCase().includes(query))
+              .filter((p) => fits(p) && p.name.toLowerCase().includes(query))
               .map((p) => (
                 <div className="item" key={p.name + p.brand}>
                   <span>{p.name}</span>
                   <span className="p">{money(p.price)}</span>
-                  <span className="m">{[p.brand, nice(p.category)].filter(Boolean).join(" · ")}</span>
+                  <span className="m">{[p.brand, p.tags.join(", ") || (isManager ? "No concern tag yet" : "")].filter(Boolean).join(" · ")}</span>
                 </div>
               ))}
           </div>
         </>
       )}
-      <p className="note">Prices and times come live from Phorest (refreshed hourly).</p>
+      <p className="note">Prices and times come live from Phorest (refreshed hourly). Concern tags are Tone&apos;s own.</p>
     </>
   );
 }
