@@ -3,6 +3,7 @@ import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
+import { notify } from "@/lib/push";
 
 const LISTS = ["Supplies", "Backbar", "Retail"] as const;
 const WHERE = ["Costco", "Davines order", "Salon supply order", "Amazon", "Other"];
@@ -14,6 +15,7 @@ async function add(fd: FormData) {
   if (!me || !item) return;
   const sb = await supabaseServer();
   await sb.from("shopping_items").insert({ list: String(fd.get("list")), item, where_to_buy: String(fd.get("where")), level: String(fd.get("level")), added_by: me.id });
+  await notify({ roles: ["manager", "support"] }, { title: `Shopping list: ${String(fd.get("level")) === "Out" ? "all out" : "running low"}`, body: `${item} (${String(fd.get("where"))}), flagged by ${me.first_name}`, url: `/more/shopping?list=${String(fd.get("list"))}` });
   revalidatePath("/more/shopping");
 }
 async function bought(fd: FormData) {
