@@ -16,7 +16,13 @@ export const viewport: Viewport = { themeColor: "#fffcf8", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable}`}>
-      <body>{children}</body>
+      <body>
+        <div className="splash" aria-hidden="true">
+          <img src="/splash-logo.png" alt="" width={220} height={145} />
+          <p>team hub</p>
+        </div>
+        {children}
+      </body>
     </html>
   );
 }
