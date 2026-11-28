@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import LoadingBar from "@/components/LoadingBar";
 
 const I: Record<string, string> = {
   "/": '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
@@ -15,6 +16,7 @@ export default function TabBar() {
   const path = usePathname();
   return (
     <nav className="tabs" aria-label="Main">
+      <LoadingBar />
       {TABS.map(([href, label]) => {
         const on = href === "/" ? path === "/" : path.startsWith(href);
         return (
