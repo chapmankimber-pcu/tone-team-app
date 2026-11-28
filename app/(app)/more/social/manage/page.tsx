@@ -103,6 +103,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="label" id="drive">Google Drive</div>
         <div className="card">
           {flash && <p className={sp.drive === "ok" || sp.drive === "saved" ? "okmsg" : "warn"} style={{ marginTop: 0 }}>{flash}</p>}
+          {drive.connected && drive.expired && <p className="warn" style={{ marginTop: 0 }}><b>Google ended the connection</b> (it does this about every 7 days while the Google app is in Testing). Tap <b>Reconnect</b> below and sign in as info@.</p>}
           {drive.connected
             ? <p style={{ marginTop: 0 }}>Connected to <b>{drive.email ?? "a Google account"}</b>. Uploads go to the <b>Tone Team Photos</b> folder, sorted by month, then person.</p>
             : <p style={{ marginTop: 0 }}>Not connected yet. Shares can&apos;t upload until this is done.</p>}

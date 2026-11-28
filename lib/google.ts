@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { notify } from "@/lib/push";
 
 // Google Drive for "Share my work". Kimber connects her info@ Google account once
 // (managers-only setup screen). We keep a refresh token in the managers-only settings
@@ -34,7 +35,8 @@ export function cleanId(id: string) {
 export async function driveStatus() {
   const [client, conn] = await Promise.all([googleClient(), getSetting("google_drive")]);
   const c = conn ? (JSON.parse(conn) as { email?: string; refresh_token: string }) : null;
-  return { hasClient: !!client, clientId: client?.id ?? null, email: c?.email ?? null, connected: !!c?.refresh_token };
+  const expired = !!(await getSetting("google_drive_expired"));
+  return { hasClient: !!client, clientId: client?.id ?? null, email: c?.email ?? null, connected: !!c?.refresh_token, expired };
 }
 
 export async function authUrl(state: string) {
@@ -64,6 +66,7 @@ export async function finishConnect(code: string) {
     email = payload.email;
   } catch { /* email is only for display */ }
   await setSetting("google_drive", JSON.stringify({ refresh_token: j.refresh_token, email }));
+  await supabaseAdmin().from("settings").delete().in("key", ["google_drive_expired", "google_alert_at"]);
   cachedToken = null;
   return email;
 }
@@ -79,7 +82,10 @@ async function accessToken(): Promise<string> {
     body: new URLSearchParams({ client_id: c.id, client_secret: c.secret, refresh_token: JSON.parse(conn).refresh_token, grant_type: "refresh_token" }),
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(`Google sign-in expired or was removed (${j.error}). Ask Kimber to reconnect Drive.`);
+  if (!r.ok) {
+    if (j.error === "invalid_grant") await driveExpired();
+    throw new Error("Google Drive needs a quick reconnect. Kimber has been notified. Try again later today.");
+  }
   cachedToken = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
   return cachedToken.token;
 }
@@ -142,3 +148,22 @@ export async function startUpload(parent: string, f: { name: string; mime: strin
 }
 
 export const folderUrl = (id: string) => `https://drive.google.com/drive/folders/${id}`;
+
+/**
+ * While the Google app is in "Testing", Google ends the Drive connection about every 7 days.
+ * When that happens, flag it and ping managers (at most once a day) with a reconnect link.
+ */
+async function driveExpired() {
+  await setSetting("google_drive_expired", new Date().toISOString());
+  const last = await getSetting("google_alert_at");
+  if (last && Date.now() - Date.parse(last) < 20 * 3600e3) return;
+  await setSetting("google_alert_at", new Date().toISOString());
+  await notify({ roles: ["manager"] }, { title: "Reconnect Google Drive", body: "Google ended the Drive connection for Share my work. Tap to reconnect (about 20 seconds).", url: "/more/social/manage#drive" });
+}
+
+/** Nightly check so Kimber hears about an expired connection before a stylist does. */
+export async function checkDrive() {
+  const s = await driveStatus();
+  if (!s.connected) return;
+  try { cachedToken = null; await accessToken(); } catch { /* driveExpired() already ran */ }
+}

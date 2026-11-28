@@ -15,6 +15,9 @@ export default async function Page() {
       <Header title="Share my work" sub="Photos and short videos for Tone's social media" />
       <main>
         <Back href="/more/social" label="Social" />
+        {drive.connected && drive.expired && (
+          <p className="warn" style={{ marginTop: 0 }}>Google Drive needs a quick reconnect, so shares may not upload right now.{me?.role === "manager" ? <> <a href="/more/social/manage#drive">Reconnect now</a></> : " Kimber has been notified."}</p>
+        )}
         {drive.connected ? <ShareForm services={services} /> : (
           <div className="card">
             <p style={{ marginTop: 0 }}><b>Almost ready.</b> The salon&apos;s Google Drive isn&apos;t connected yet, so uploads can&apos;t go anywhere.</p>
