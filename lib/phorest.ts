@@ -62,6 +62,7 @@ export type Appointment = {
   price?: number;
   state: string; // BOOKED / CHECKED_IN / PAID
   activationState?: string; // ACTIVE / CANCELED
+  deleted?: boolean;
 };
 
 /** Appointments between two dates (Phorest allows at most ~1 month per call). */
@@ -140,7 +141,7 @@ function parseCsv(t: string): string[][] {
  * `future` should cover the next ~6 months of appointments.
  */
 export function rebookForDay(day: string, todays: Appointment[], future: Appointment[]) {
-  const live = (a: Appointment) => a.activationState !== "CANCELED";
+  const live = (a: Appointment) => a.activationState !== "CANCELED" && !a.deleted;
   const visits = new Map<string, Set<string>>(); // staffId -> clientIds seen today
   for (const a of todays) {
     if (!live(a) || a.appointmentDate !== day || !a.clientId) continue;
@@ -190,10 +191,16 @@ export async function appointmentsCached(from: string, to: string): Promise<Appo
   return out;
 }
 
-/** Guest name for the Today tab. Shown on screen only, never stored. */
+/** Guest lookup status from the last call, for the sync's field check (no guest data). */
+export let lastClientStatus = 0;
+
+/** Guest name for the Today tab. Shown on screen only, never stored. Clients live at the business level. */
 export async function clientName(clientId: string): Promise<string> {
   try {
-    const c = await phorest<{ firstName?: string; lastName?: string }>(`/client/${clientId}`, undefined, 3600);
+    const res = await fetch(`${BASE}/business/${BUSINESS_ID}/client/${clientId}`, { headers: headers(), next: { revalidate: 3600 } });
+    lastClientStatus = res.status;
+    if (!res.ok) return "Guest";
+    const c = (await res.json()) as { firstName?: string; lastName?: string };
     return [c.firstName, c.lastName].filter(Boolean).join(" ").trim() || "Guest";
   } catch {
     return "Guest";

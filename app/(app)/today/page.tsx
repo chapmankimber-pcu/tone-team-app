@@ -23,7 +23,7 @@ type Visit = { staffId: string; clientId: string; start: number; end: number; se
 
 /** One row per guest per stylist: Phorest makes one appointment per service. */
 function visits(day: Appointment[], future: Appointment[]): Omit<Visit, "name">[] {
-  const live = (a: Appointment) => a.activationState !== "CANCELED";
+  const live = (a: Appointment) => a.activationState !== "CANCELED" && !a.deleted;
   const ahead = new Set(future.filter(live).map((a) => `${a.staffId}|${a.clientId}`));
   const by = new Map<string, Omit<Visit, "name">>();
   for (const a of day.filter(live)) {

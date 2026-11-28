@@ -1,11 +1,11 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { clientName, listAppointments, listStaff, rebookForDay, salesTotals } from "@/lib/phorest";
+import { clientName, lastClientStatus, listAppointments, listStaff, rebookForDay, salesTotals } from "@/lib/phorest";
 import { todayISO } from "@/lib/dates";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
 
-export type SyncResult = { ok: true; shape: string; nameWorks: boolean | null; phorestStaff: number; linked: number; sales: number; rebook: number } | { ok: false; step: string; error: string };
+export type SyncResult = { ok: true; shape: string; nameWorks: boolean | string | null; phorestStaff: number; linked: number; sales: number; rebook: number } | { ok: false; step: string; error: string };
 
 /** Pull from Phorest and store totals. Every run is logged in sync_runs. */
 export async function runSync(days = 3): Promise<SyncResult> {
@@ -69,7 +69,7 @@ async function sync(db: ReturnType<typeof supabaseAdmin>, mark: (s: string) => P
   // Field-name check (keys only, never values) so page code can be verified against real data.
   const sample = future.find((a) => a.clientId);
   const shape = sample ? Object.keys(sample).sort().join(",") : "none";
-  const nameWorks = sample ? (await clientName(sample.clientId)) !== "Guest" : null;
+  const nameWorks = sample ? ((await clientName(sample.clientId)) !== "Guest" ? true : `status ${lastClientStatus}`) : null;
 
   return { shape, nameWorks, phorestStaff: phorestStaff.length, linked: idFor.size, sales: salesRows.length, rebook: rebookRows.length };
 }
