@@ -1,0 +1,53 @@
+import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
+import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
+import { linkStaff } from "@/lib/linkStaff";
+
+// "View as": a manager signs in as a teammate without any email, and gets back
+// with a signed cookie that remembers who they really are (12 hours max).
+const COOKIE = "tone_viewas_back";
+const HOURS = 12;
+
+const key = () => (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+const sign = (v: string) => createHmac("sha256", key()).update(`viewas:${v}`).digest("hex");
+
+/** The real manager's staff id while viewing as someone else, else null. */
+export async function viewAsReturnId(): Promise<string | null> {
+  const raw = (await cookies()).get(COOKIE)?.value;
+  if (!raw) return null;
+  const [id, exp, sig] = raw.split(".");
+  if (!id || !exp || !sig || Number(exp) < Date.now()) return null;
+  const want = Buffer.from(sign(`${id}.${exp}`));
+  const got = Buffer.from(sig);
+  return want.length === got.length && timingSafeEqual(want, got) ? id : null;
+}
+
+/** Signs the browser in as this staff member. Uses an admin one-time link, so nothing is emailed. */
+async function signInAs(staffId: string): Promise<boolean> {
+  const admin = supabaseAdmin();
+  const { data: p } = await admin.from("staff").select("email").eq("id", staffId).eq("active", true).maybeSingle();
+  if (!p?.email) return false;
+  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: p.email });
+  if (error || !data.properties?.hashed_token) return false;
+  const sb = await supabaseServer();
+  const { data: v, error: e2 } = await sb.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
+  if (e2 || !v.user?.email) return false;
+  return linkStaff(v.user.id, v.user.email);
+}
+
+export async function startViewAs(realManagerId: string, targetId: string): Promise<boolean> {
+  if (!(await signInAs(targetId))) return false;
+  const exp = String(Date.now() + HOURS * 3600_000);
+  (await cookies()).set(COOKIE, `${realManagerId}.${exp}.${sign(`${realManagerId}.${exp}`)}`, {
+    httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: HOURS * 3600,
+  });
+  return true;
+}
+
+export async function endViewAs(): Promise<boolean> {
+  const id = await viewAsReturnId();
+  (await cookies()).delete(COOKIE);
+  if (!id) return false;
+  return signInAs(id);
+}
