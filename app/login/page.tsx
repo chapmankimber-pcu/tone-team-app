@@ -12,7 +12,9 @@ async function sendLink(form: FormData) {
   const sb = await supabaseServer();
   // shouldCreateUser stays true so first-timers can sign in; linkStaff only
   // lets them in if their email is on the team list.
-  await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: `${origin}/auth/callback` } });
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: `${origin}/auth/callback` } });
+  // Supabase's built-in mailer only sends a few emails an hour for the whole app; say so instead of pretending it sent.
+  if (error) redirect(`/login?e=${error.status === 429 || /rate|limit|seconds/i.test(error.message) ? "limit" : "send"}`);
   redirect(`/login?sent=1&email=${encodeURIComponent(email)}`);
 }
 
@@ -55,6 +57,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
           <label htmlFor="email">Your email</label>
           <input id="email" name="email" type="email" autoComplete="email" required />
           <button className="btn">Email me a sign-in code</button>
+          {sp.e === "limit" && <p className="warn">Too many sign-in codes were sent in the last hour, so no new email went out. Try again in a little while. If an earlier code email arrived, try that code.</p>}
+          {sp.e === "send" && <p className="warn">The code email didn&apos;t send. Try again in a minute.</p>}
           {sp.e === "notteam" && <p className="warn">That email isn&apos;t on the Tone team list. Ask Kimber to add you.</p>}
         </form>
       )}
