@@ -90,7 +90,14 @@ export async function salesTotals(from: string, to: string) {
   });
   let url: string | undefined;
   for (let i = 0; i < 40; i++) {
-    const j = await phorest<{ jobStatus: string; tempCsvExternalUrl?: string; failureReason?: string }>(`/csvexportjob/${job.jobId}`);
+    // Phorest sometimes answers a status check with a 5xx; wait and ask again instead of failing.
+    let j: { jobStatus: string; tempCsvExternalUrl?: string; failureReason?: string };
+    try {
+      j = await phorest(`/csvexportjob/${job.jobId}`);
+    } catch (e) {
+      if (/-> 5\d\d$/.test(String(e instanceof Error ? e.message : e))) { await new Promise((r) => setTimeout(r, 5000)); continue; }
+      throw e;
+    }
     if (j.jobStatus === "DONE") { url = j.tempCsvExternalUrl; break; }
     if (j.jobStatus === "FAILED") throw new Error(`Phorest export failed: ${j.failureReason ?? "unknown"}`);
     await new Promise((r) => setTimeout(r, 5000));
