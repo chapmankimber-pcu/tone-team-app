@@ -7,23 +7,27 @@ import { QUICK } from "@/lib/quickLinks";
 import { daysUntil, greeting, longDate, todayISO, weekIndex, TZ } from "@/lib/dates";
 
 export default async function Home() {
-  const me = (await getMe())!;
   const sb = await supabaseServer();
   const today = todayISO();
-  const [{ data: ev }, { data: ann }, { data: quotes }, { data: amen }] = await Promise.all([
+  // Team Apple Calendar (view only). The private feed link lives in the settings table, not in code.
+  // Everything below runs at the same time instead of one after another.
+  const calP = (async (): Promise<CalEvent[] | null> => {
+    try {
+      const { data: setting } = await supabaseAdmin().from("settings").select("value").eq("key", "team_calendar_url").maybeSingle();
+      return setting?.value ? await upcomingEvents(setting.value, 5) : null;
+    } catch {
+      return null;
+    }
+  })();
+  const [me0, cal, { data: ev }, { data: ann }, { data: quotes }, { data: amen }] = await Promise.all([
+    getMe(),
+    calP,
     sb.from("events").select("title, starts_at, all_day").eq("show_countdown", true).gte("starts_at", today).order("starts_at").limit(1).maybeSingle(),
     sb.from("announcements").select("title, body, posted_at").order("posted_at", { ascending: false }).limit(1).maybeSingle(),
     sb.from("quotes").select("text, author").order("sort"),
     sb.from("amenities").select("section, item, options").order("section").order("sort"),
   ]);
-  // Team Apple Calendar (view only). The private feed link lives in the settings table, not in code.
-  let cal: CalEvent[] | null = null;
-  try {
-    const { data: setting } = await supabaseAdmin().from("settings").select("value").eq("key", "team_calendar_url").maybeSingle();
-    if (setting?.value) cal = await upcomingEvents(setting.value, 5);
-  } catch {
-    cal = null;
-  }
+  const me = me0!;
   const calWhen = (e: CalEvent) =>
     new Intl.DateTimeFormat("en-US", e.allDay
       ? { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }

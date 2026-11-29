@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 // Read env at runtime. A plain `process.env.NEXT_PUBLIC_X` is baked in at build
 // time, and Vercel "Secret" variables aren't visible to the build.
@@ -47,7 +48,9 @@ export type Me = {
 };
 
 /** The signed-in staff member, or null if not signed in / not on the team list. */
-export async function getMe(): Promise<Me | null> {
+// cache(): the layout and the page both ask "who is signed in?"; this answers once per request
+// instead of twice (each answer is a round trip to Supabase).
+export const getMe = cache(async function getMe(): Promise<Me | null> {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return null;
@@ -58,4 +61,4 @@ export async function getMe(): Promise<Me | null> {
     .eq("active", true)
     .maybeSingle();
   return (data as Me) ?? null;
-}
+});
