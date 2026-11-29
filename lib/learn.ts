@@ -4,6 +4,7 @@ export type Kind = "week" | "model" | "quiz" | "live";
 export type Module = {
   id: string; track_id: string; sort: number; section: string | null; title: string; kind: Kind;
   notion_url: string | null; submit_what: string | null; models_required: number; checklist: string[]; active: boolean;
+  library_id?: string | null; // outside-education step tied to a Library resource
 };
 export type Sub = {
   id: string; enrollment_id: string; module_id: string; staff_id: string; subject: string | null;
@@ -21,6 +22,9 @@ export const KIND_LABEL: Record<Kind, string> = {
   quiz: "Quiz or lesson",
   live: "In person with Kimber",
 };
+
+export const OUTSIDE_SECTION = "Outside education";
+export const OUTSIDE_SUBMIT = "A screenshot of something you finished there, and one thing you will use behind the chair.";
 
 export const MAX_FILES = 10;
 export const MAX_VIDEO_SECONDS = 60;

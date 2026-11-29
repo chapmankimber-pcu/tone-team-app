@@ -23,12 +23,16 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     enr.mentor_ids?.length ? sb.from("staff").select("first_name").in("id", enr.mentor_ids) : Promise.resolve({ data: [] as { first_name: string }[] }),
   ]);
   const M = (mods ?? []) as Module[];
+  const libIds = M.map((m) => m.library_id).filter(Boolean) as string[];
+  const { data: libs } = libIds.length ? await sb.from("learn_library").select("id, name, url, login").in("id", libIds) : { data: [] as { id: string; name: string; url: string | null; login: string | null }[] };
+  const lib = new Map((libs ?? []).map((l) => [l.id, l]));
   const S = (subs ?? []) as Sub[];
   const own = enr.staff_id === me.id;
   const p = progress(M, S);
   const notion = enr.notion_url || track?.notion_url;
   // Someone with their own Notion hub works in that copy, so lessons open there. Deep links only point into the master.
-  const lessonUrl = (m: Module) => enr.notion_url || m.notion_url || track?.notion_url || null;
+  // Outside-education steps open the resource's own site instead.
+  const lessonUrl = (m: Module) => (m.library_id ? lib.get(m.library_id)?.url ?? null : enr.notion_url || m.notion_url || track?.notion_url || null);
   const next = M.find((m) => !moduleState(m, S).done);
   const redos = M.map((m) => ({ m, st: moduleState(m, S) })).filter((x) => x.st.redo);
 
@@ -47,7 +51,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="card" style={{ marginTop: 10 }}>
             <small className="soft">Up next</small>
             <div style={{ font: "400 19px/1.25 var(--serif)", margin: "2px 0 8px" }}>{next.title}</div>
-            {lessonUrl(next) && <a className="ntn" href={lessonUrl(next)!} target="_blank" rel="noreferrer"><i>N</i><span>Open the lesson in Notion</span></a>}
+            {lessonUrl(next) && <a className="ntn" href={lessonUrl(next)!} target="_blank" rel="noreferrer"><i>{next.library_id ? "↗" : "N"}</i><span>{next.library_id ? `Open ${next.title}` : "Open the lesson in Notion"}</span></a>}
+            {next.library_id && <small className="soft" style={{ display: "block", marginTop: 6 }}>The login is under Learn → Library.</small>}
           </div>
         )}
 

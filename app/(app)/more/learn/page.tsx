@@ -113,7 +113,7 @@ export default async function Page() {
         <div className="card" style={{ padding: "4px 16px" }}>
           {L.length ? L.map((x) => (
             <details key={x.id} className="lib">
-              <summary><span className="tx"><b>{x.name}</b>{x.what && <small>{x.what}</small>}</span></summary>
+              <summary><span className="tx"><b>{x.name}</b>{x.what && <small style={{ whiteSpace: "pre-wrap" }}>{x.what}</small>}</span></summary>
               {x.url && <a className="mini" href={x.url} target="_blank" rel="noreferrer">Open site ›</a>}
               {(x.login || x.password) && (
                 <dl>
@@ -122,11 +122,11 @@ export default async function Page() {
                 </dl>
               )}
               {x.notes && <p className="note" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{x.notes}</p>}
-              {!x.url && !x.login && !x.notes && <p className="note" style={{ margin: "6px 0 0" }}>Details coming soon.</p>}
+              {!x.url && !x.login && !x.notes && !x.what && <p className="note" style={{ margin: "6px 0 0" }}>Details coming soon.</p>}
             </details>
           )) : <p>Nothing here yet.</p>}
         </div>
-        <p className="note">Lessons live in Notion. This app keeps your progress and test-outs.</p>
+        <p className="note">Lessons live in Notion. This app keeps your progress and test-outs. Associates visit every Library resource during training; everyone else can use them anytime.</p>
       </main>
     </>
   );

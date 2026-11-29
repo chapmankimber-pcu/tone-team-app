@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
-import { KIND_LABEL, type Enrollment, type Kind, type Module } from "@/lib/learn";
+import { KIND_LABEL, OUTSIDE_SECTION, OUTSIDE_SUBMIT, type Enrollment, type Kind, type Module } from "@/lib/learn";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const KINDS = Object.keys(KIND_LABEL) as Kind[];
@@ -55,11 +55,24 @@ async function saveLib(fd: FormData) {
   "use server";
   const sb = await guard();
   const id = s(fd, "id");
-  if (fd.get("delete") === "1" && id) { await sb.from("learn_library").delete().eq("id", id); done("library"); }
+  if (fd.get("delete") === "1" && id) {
+    await sb.from("learn_modules").update({ active: false }).eq("library_id", id); // keeps anyone's past sign-off
+    await sb.from("learn_library").delete().eq("id", id);
+    done("library");
+  }
   const row = { name: s(fd, "name"), what: s(fd, "what") || null, url: s(fd, "url") || null, login: s(fd, "login") || null, password: s(fd, "password") || null, notes: s(fd, "notes") || null, sort: Number(s(fd, "sort")) || 0 };
   if (!row.name) done("library");
-  if (id) await sb.from("learn_library").update(row).eq("id", id);
-  else await sb.from("learn_library").insert(row);
+  if (id) {
+    await sb.from("learn_library").update(row).eq("id", id);
+    await sb.from("learn_modules").update({ title: row.name }).eq("library_id", id);
+  } else {
+    const { data: added } = await sb.from("learn_library").insert(row).select("id").single();
+    // Associates visit every resource, so each new one becomes a step on their track.
+    if (added) await sb.from("learn_modules").insert({
+      track_id: "associate", sort: 100 + row.sort, section: OUTSIDE_SECTION, title: row.name, kind: "quiz",
+      submit_what: OUTSIDE_SUBMIT, models_required: 1, checklist: [], active: true, library_id: added.id,
+    });
+  }
   done("library");
 }
 
@@ -180,7 +193,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <label>Name<input name="name" defaultValue={x.name} required /></label>
                   <label>Order<input name="sort" type="number" defaultValue={x.sort} /></label>
                 </div>
-                <label>What it is<input name="what" defaultValue={x.what ?? ""} /></label>
+                <label>What it offers<textarea name="what" rows={3} defaultValue={x.what ?? ""} placeholder="Classes, how-to videos, certifications…" /></label>
                 <label>Website<input name="url" type="url" defaultValue={x.url ?? ""} /></label>
                 <div className="row2">
                   <label>Login<input name="login" defaultValue={x.login ?? ""} autoCapitalize="none" autoCorrect="off" /></label>
@@ -193,7 +206,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </details>
           ))}
         </div>
-        <p className="note">Logins here are visible to everyone signed in to the app.</p>
+        <p className="note">Logins here are visible to everyone signed in to the app. Each resource you add also becomes a required step on the Associate track (Outside education). To skip it for associates, untick &quot;Show this to trainees&quot; on that step under Tracks.</p>
       </main>
     </>
   );
