@@ -12,13 +12,14 @@ export default async function Page() {
   const isManager = me.role === "manager";
   const sb = await supabaseServer();
   // Row level security already limits this to: my own, my mentees', or everyone's for managers.
-  const [{ data: enrs }, { data: mods }, { data: subs }, { data: tracks }, { data: staff }, { data: lib }] = await Promise.all([
+  const [{ data: enrs }, { data: mods }, { data: subs }, { data: tracks }, { data: staff }, { data: lib }, { count: reqCount }] = await Promise.all([
     sb.from("learn_enrollments").select("*").neq("status", "graduated"),
     sb.from("learn_modules").select("*").eq("active", true),
     sb.from("learn_submissions").select("id, enrollment_id, module_id, staff_id, status, created_at, score, subject, file_count"),
     sb.from("learn_tracks").select("id, name").order("sort"),
     sb.from("staff").select("id, first_name, last_name").eq("active", true),
     sb.from("learn_library").select("*").order("sort"),
+    isManager ? sb.from("learn_requests").select("id", { count: "exact", head: true }).eq("status", "pending") : Promise.resolve({ count: 0 }),
   ]);
   const E = (enrs ?? []) as Enrollment[];
   const M = (mods ?? []) as Module[];
@@ -100,6 +101,8 @@ export default async function Page() {
           </>
         )}
 
+        <a className="card li" href="/more/learn/request" style={{ marginTop: 10 }}><span className="tx"><b>Request an outside class</b><small>See your education allowance and ask Kimber</small></span><span className="soft">›</span></a>
+        {isManager && <a className="card li" href="/more/learn/requests"><span className="tx"><b>Class requests{reqCount ? ` (${reqCount} waiting)` : ""}</b><small>Approve outside education</small></span><span className="soft">›</span></a>}
         {isManager && <a className="btn ghost" href="/more/learn/manage">Manage tracks, people and library</a>}
 
         <div className="label">Programs</div>
