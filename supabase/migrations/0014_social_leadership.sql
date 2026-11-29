@@ -3,6 +3,9 @@
 update social_ideas set roles = array_remove(roles, 'manager')
 where 'manager' = any(roles) and array_length(roles, 1) > 1;
 
+-- Drop the 3 starter manager ideas; the set below replaces them.
+delete from social_ideas where roles = '{manager}' and idea in ('Why I started Tone', 'We''re hiring / grow with us', 'Team win of the week');
+
 -- 2) Leadership ideas for managers (written from Tone's mission, vision, values and Bloom).
 insert into social_ideas (idea, how, kind, roles, months) values
   ('Why I started Tone', 'The short story behind the mission: every woman leaving knowing she is beautiful, inside and out.', 'Post', '{manager}', null),
