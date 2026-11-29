@@ -93,3 +93,31 @@ async function sync(db: ReturnType<typeof supabaseAdmin>, mark: (s: string) => P
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Loads older sales one month at a time, back to Jan 1 of this year, so yearly numbers
+ * (like the 1% education allowance) are complete. Remembers how far it got in settings.
+ * Returns where it stands, or null when there's nothing left to load.
+ */
+export async function backfillSalesMonth(): Promise<{ from: string; to: string; rows: number } | null> {
+  const db = supabaseAdmin();
+  const today = todayISO();
+  const jan1 = `${today.slice(0, 4)}-01-01`;
+  const { data: mark } = await db.from("settings").select("value").eq("key", "sales_backfill_from").maybeSingle();
+  let earliest = mark?.value;
+  if (!earliest) {
+    const { data: first } = await db.from("daily_sales").select("day").order("day").limit(1).maybeSingle();
+    earliest = first?.day ?? today;
+  }
+  if (earliest! <= jan1) return null;
+  const to = addDays(earliest!, -1);
+  const from = addDays(to, -30) < jan1 ? jan1 : addDays(to, -30);
+  const { data: linked } = await db.from("staff").select("id, phorest_staff_id").not("phorest_staff_id", "is", null);
+  const idFor = new Map((linked ?? []).map((s) => [s.phorest_staff_id as string, s.id as string]));
+  const rows = (await salesTotals(from, to))
+    .filter((t) => idFor.has(t.staffId))
+    .map((t) => ({ staff_id: idFor.get(t.staffId)!, day: t.day, service_net: round(t.service), product_net: round(t.product) }));
+  if (rows.length) await db.from("daily_sales").upsert(rows);
+  await db.from("settings").upsert({ key: "sales_backfill_from", value: from });
+  return { from, to, rows: rows.length };
+}

@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
 import Header from "@/components/Header";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
-import { runSync } from "@/lib/sync";
+import { backfillSalesMonth, runSync } from "@/lib/sync";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import Icon from "@/components/Icon";
@@ -17,6 +18,14 @@ async function syncNow(formData: FormData) {
   const me = await getMe();
   if (me?.role !== "manager") return;
   await runSync(formData.get("days") === "30" ? 30 : 3);
+  revalidatePath("/more");
+}
+
+async function loadOlder() {
+  "use server";
+  const me = await getMe();
+  if (me?.role !== "manager") return;
+  await backfillSalesMonth();
   revalidatePath("/more");
 }
 
@@ -41,6 +50,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (isManager && !previewing) {
     const { data } = await (await supabaseServer()).from("staff").select("id, first_name, last_name, role").eq("active", true).neq("id", me!.id).order("first_name");
     team = data ?? [];
+  }
+  let backfill: string | null = null;
+  if (isManager) {
+    backfill = (await supabaseAdmin().from("settings").select("value").eq("key", "sales_backfill_from").maybeSingle()).data?.value ?? null;
   }
   if (isManager) {
     const sb = await supabaseServer();
@@ -85,6 +98,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <button className="btn" name="days" value="30">Sync last 30 days</button>
             </form>
             <p className="note">Takes 1 to 3 minutes. Keep this screen open until it finishes.</p>
+            {(!backfill || backfill > `${new Date().getFullYear()}-01-01`) ? (
+              <form action={loadOlder}>
+                <p style={{ margin: "10px 0 6px" }}>Older sales {backfill ? `are loaded back to ${backfill}` : "aren't loaded yet"}. The app adds one month each night until January 1 (that's what the education allowance counts). You can also load one now:</p>
+                <button className="btn ghost">Load one more month</button>
+              </form>
+            ) : <p className="note">Sales are loaded back to January 1.</p>}
           </section>
         )}
         <form action={signOut} style={{ marginTop: 24 }}>

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { runSync } from "@/lib/sync";
+import { backfillSalesMonth, runSync } from "@/lib/sync";
 import { checkDrive } from "@/lib/google";
 
 export const maxDuration = 300; // the Phorest export job can take a few minutes
@@ -10,6 +10,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const r = await runSync(Number(req.nextUrl.searchParams.get("days")) || 3);
+  if (r.ok) await backfillSalesMonth().catch((e) => console.error("backfill", e)); // one older month per night until Jan 1
   await checkDrive().catch(() => {}); // Share my work: warn managers if Google ended the Drive connection
   return NextResponse.json(r, { status: r.ok ? 200 : 500 });
 }
