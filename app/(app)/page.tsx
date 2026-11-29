@@ -59,6 +59,7 @@ export default async function Home() {
         <SlackLink />
         <div className="label">Quick links</div>
         <div className="q">
+          <a href="/announcements"><Icon name="megaphone" />Announcements</a>
           {QUICK.filter((x) => "home" in x).map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
         </div>
         {cal && (
