@@ -1,5 +1,5 @@
-// `home: true` = used more than once a week -> Quick links on Home. The rest live on More
-// (Kimber 2026-11-28: Home and More should not repeat each other).
+// More lists everything; `home: true` items also show in Home's Quick links
+// (Kimber 2026-11-28: frequent tools on Home, More is the complete list).
 // `jotform` = the form the team uses today, shown until the in-app version is built.
 export const QUICK = [
   { slug: "social", home: true, label: "Social media", icon: "camera" },
