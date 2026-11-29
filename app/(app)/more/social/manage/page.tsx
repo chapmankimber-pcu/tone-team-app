@@ -5,6 +5,7 @@ import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { cleanId, driveStatus, setSetting, REDIRECT } from "@/lib/google";
 import { KINDS } from "@/lib/social";
+import { LEADERSHIP_IDEAS } from "@/lib/leadershipIdeas";
 
 const ROLES = [["stylist", "Stylists"], ["support", "Front desk"], ["manager", "Managers"]] as const;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -57,6 +58,22 @@ async function toggleIdea(fd: FormData) {
   const sb = await supabaseServer();
   await sb.from("social_ideas").update({ active: fd.get("on") === "1" }).eq("id", String(fd.get("id")));
   revalidatePath("/more/social/manage");
+}
+
+async function loadLeadership() {
+  "use server";
+  await mustManage();
+  const sb = await supabaseServer();
+  const { data: have } = await sb.from("social_ideas").select("id").eq("idea", LEADERSHIP_IDEAS[1].idea).limit(1);
+  if (have?.length) return; // already loaded
+  const { data: shared } = await sb.from("social_ideas").select("id, roles").contains("roles", ["manager"]);
+  for (const x of shared ?? []) {
+    if (x.roles.length > 1) await sb.from("social_ideas").update({ roles: x.roles.filter((r: string) => r !== "manager") }).eq("id", x.id);
+  }
+  await sb.from("social_ideas").delete().eq("roles", "{manager}").in("idea", ["Why I started Tone", "We're hiring / grow with us", "Team win of the week"]);
+  await sb.from("social_ideas").insert(LEADERSHIP_IDEAS.map((x) => ({ ...x, roles: ["manager"] })));
+  revalidatePath("/more/social/manage");
+  revalidatePath("/more/social");
 }
 
 type Idea = { id?: string; idea?: string; how?: string | null; kind?: string; roles?: string[]; months?: number[] | null };
@@ -141,6 +158,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           );
         })}
         <p className="note">0 hides that goal for that role.</p>
+
+        {!(ideas ?? []).some((i) => i.idea === LEADERSHIP_IDEAS[1].idea) && (
+          <form action={loadLeadership} className="card" style={{ marginTop: 16 }}>
+            <b>Leadership ideas for managers</b>
+            <p style={{ margin: "6px 0 0" }}>Adds {LEADERSHIP_IDEAS.length} leadership-focused ideas for managers and takes the stylist and front desk ideas out of the manager view. Stylists and the front desk see no change.</p>
+            <button className="btn">Load leadership ideas</button>
+          </form>
+        )}
 
         <div className="label">Post ideas ({ideas?.filter((i) => i.active).length ?? 0} on)</div>
         <div className="card">

@@ -1,3 +1,5 @@
+-- Applied from the app (Social settings > "Load leadership ideas" button), not the SQL editor.
+-- Don't run this file too, or the ideas will be doubled.
 -- Kimber 2026-11-29: managers' post ideas should be leadership focused.
 -- 1) Stylist / front desk ideas no longer show to managers.
 update social_ideas set roles = array_remove(roles, 'manager')
