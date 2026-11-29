@@ -53,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <main>
         <PushToggle />
         <div className="q" style={{ marginBottom: 16 }}>
-          {QUICK.map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
+          {QUICK.filter((x) => !("home" in x)).map((x) => <a key={x.slug} href={`/more/${x.slug}`}><Icon name={x.icon} />{x.label}</a>)}
           <a href="/announcements">📣 Announcements</a>
         </div>
         {isManager && !previewing && (
