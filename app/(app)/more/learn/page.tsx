@@ -79,7 +79,7 @@ export default async function Page() {
               return (
                 <div key={e.id}>
                   {card(e)}
-                  <div className="submitbox">
+                  <div className="card submitbox">
                     <b>Submit a test-out</b>
                     <small>Photos, formulas, maps, clips or quiz scores go here. Kimber gets a notification to review.</small>
                     {nextUp && <a className="btn" href={`/more/learn/submit?e=${e.id}&m=${nextUp.id}`}>Submit {nextUp.title}</a>}
@@ -101,8 +101,11 @@ export default async function Page() {
           </>
         )}
 
-        <a className="card li" href="/more/learn/request" style={{ marginTop: 10 }}><span className="tx"><b>Request an outside class</b><small>See your education allowance and ask Kimber</small></span><span className="soft">›</span></a>
-        {isManager && <a className="card li" href="/more/learn/requests"><span className="tx"><b>Class requests{reqCount ? ` (${reqCount} waiting)` : ""}</b><small>Approve outside education</small></span><span className="soft">›</span></a>}
+        <div className="label">Outside classes</div>
+        <div className="card" style={{ padding: "4px 16px" }}>
+          <a className="li" href="/more/learn/request"><span className="tx"><b>Request an outside class</b><small>See your education allowance and ask Kimber</small></span><span className="soft">›</span></a>
+          {isManager && <a className="li" href="/more/learn/requests"><span className="tx"><b>Class requests{reqCount ? ` (${reqCount} waiting)` : ""}</b><small>Approve outside education</small></span><span className="soft">›</span></a>}
+        </div>
         {isManager && <a className="btn ghost" href="/more/learn/manage">Manage tracks, people and library</a>}
 
         <div className="label">Programs</div>

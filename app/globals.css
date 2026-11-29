@@ -216,8 +216,13 @@ a.li { color: var(--ink); text-decoration: none; }
 .shots img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 12px; background: var(--tint); display: block; margin-bottom: 4px; }
 .li .tx > a { color: inherit; text-decoration: none; }
 .li .tx > a b { text-decoration: underline; text-decoration-color: rgba(58,48,43,.25); text-underline-offset: 3px; }
-.submitbox { margin: -4px 0 12px; padding: 12px 16px; border-radius: 0 0 14px 14px; background: rgba(58,48,43,.06); display: flex; flex-direction: column; gap: 6px; }
+.submitbox { margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
 .submitbox small { opacity: .75; margin-bottom: 4px; }
 .submitbox .btn { margin: 0; }
 .viewas-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); background: #3a302b; color: #f5efe6; font-size: 14px; }
 .viewas-bar .minibtn { flex-shrink: 0; background: #f5efe6; color: #3a302b; }
+/* A form that is itself a card keeps the card's padding and the app's normal label size. */
+.card.mform { padding: 16px; }
+.card.mform label { font-size: 14px; }
+.card.mform > label:first-child { margin-top: 0; }
+.card.mform .btn { margin-top: 14px; }
