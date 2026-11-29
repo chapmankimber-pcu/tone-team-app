@@ -25,12 +25,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {sp.sent && <p className="okmsg">Sent. Kimber gets a notification and you&apos;ll get one when she decides.</p>}
         {sp.e && <p className="warn">{sp.e === "name" ? "Add the class name." : "That didn't save. Try again."}</p>}
 
+        {a.notYet ? (
+          <div className="card"><small className="soft">Education allowance</small><p style={{ margin: "4px 0 0" }}>Your allowance starts fresh on January 1, 2027: 1% of your services and retail, building as you earn. You can still request classes now, and Kimber decides.</p></div>
+        ) : (
         <div className="card">
           <small className="soft">Your {a.year} education allowance</small>
           <div className="big-num">{money(a.left)} <small className="soft" style={{ font: "400 16px var(--sans)" }}>left</small></div>
           <small className="soft">1% of your {money(a.revenue)} in sales this year = {money(a.earned)}. {money(a.approved)} approved so far{a.pending ? `, ${money(a.pending)} waiting` : ""}.</small>
           {a.since && a.since > `${a.year}-01-15` && <p className="note" style={{ margin: "6px 0 0" }}>Sales in the app start {a.since}, so this may be low until earlier sales are loaded.</p>}
         </div>
+        )}
 
         <div className="label">New request</div>
         <form action={sendRequest} className="card mform">

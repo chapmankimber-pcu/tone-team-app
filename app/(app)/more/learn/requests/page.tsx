@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <b>{name.get(r.staff_id)} · {r.class_name}</b>
               <small className="soft" style={{ display: "block" }}>{[r.provider, r.starts_on && `${r.starts_on}${r.ends_on && r.ends_on !== r.starts_on ? ` to ${r.ends_on}` : ""}`, r.hours_off && `${r.hours_off} hrs off the book`].filter(Boolean).join(" · ")}</small>
               {r.url && <a className="mini" href={r.url} target="_blank" rel="noreferrer">Open class page ›</a>}
-              <p style={{ margin: "8px 0" }}>Class {money(Number(r.cost))}{Number(r.travel_cost) ? ` + travel ${money(Number(r.travel_cost))}` : ""} = <b>{money(total)}</b>. {name.get(r.staff_id)} has <b>{money(a.left)}</b> left this year{total > a.left ? " (this is over)" : ""}.</p>
+              <p style={{ margin: "8px 0" }}>Class {money(Number(r.cost))}{Number(r.travel_cost) ? ` + travel ${money(Number(r.travel_cost))}` : ""} = <b>{money(total)}</b>. {a.notYet ? "Allowances start January 1, 2027." : <>{name.get(r.staff_id)} has <b>{money(a.left)}</b> left this year{total > a.left ? " (this is over)" : ""}.</>}</p>
               {r.why && <p className="note" style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>&ldquo;{r.why}&rdquo;</p>}
               <form action={decideRequest} className="mform">
                 <input type="hidden" name="id" value={r.id} />
