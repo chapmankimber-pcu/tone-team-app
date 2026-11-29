@@ -5,9 +5,9 @@ export const QUICK = [
   { slug: "social", home: true, label: "Social media", icon: "camera" },
   { slug: "time-off", label: "Request time off", icon: "cal", jotform: "250696937089071" },
   { slug: "shopping", home: true, label: "Shopping list", icon: "cart" },
-  { slug: "extensions", label: "Extensions order", icon: "hair", jotform: "241137950156051" },
+  { slug: "extensions", home: true, label: "Extensions order", icon: "hair", jotform: "241137950156051" },
   { slug: "one-on-one", label: "Request a 1:1", icon: "chat" },
   { slug: "duties", home: true, label: "Opening & closing", icon: "list" },
-  { slug: "needs-fixed", home: true, label: "Needs fixed", icon: "wrench" },
-  { slug: "learn", label: "Learn", icon: "learn" }, // education hub: /more/learn (real page, not the placeholder)
+  { slug: "needs-fixed", label: "Needs fixed", icon: "wrench" },
+  { slug: "learn", home: true, label: "Learn", icon: "learn" }, // education hub: /more/learn (real page, not the placeholder)
 ] as const;
