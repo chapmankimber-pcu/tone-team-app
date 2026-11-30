@@ -11,6 +11,17 @@ const KINDS = ["Paid vacation", "Unpaid day", "Sick (same day)", "Bereavement", 
 /** Days that must be made up (handbook 9.2 and 9.4). Bereavement never counts. */
 const needsMakeup = (kind: string) => kind === "Unpaid day" || kind === "Personal" || kind.startsWith("Sick");
 const WEEK = 7 * 864e5;
+/** Handbook 9.1: full years at Tone -> paid vacation weeks. Under 1 year = 0 (Kimber 2026-11-29). */
+function vacationWeeks(start: string | null, today: string): number {
+  if (!start) return 0;
+  const [y1, m1, d1] = start.split("-").map(Number), [y2, m2, d2] = today.split("-").map(Number);
+  const years = y2 - y1 - (m2 < m1 || (m2 === m1 && d2 < d1) ? 1 : 0);
+  if (years < 1) return 0;
+  if (years <= 2) return 1;
+  if (years <= 4) return 2;
+  if (years === 5) return 4;
+  return 4 + (years - 5);
+}
 /** Handbook 9.3: 8 weeks for vacations or extended leave, 4 weeks for a single shift. */
 function shortNotice(kind: string, first: string, last: string, askedOn: string): string | null {
   if (kind.startsWith("Sick") || kind === "Bereavement") return null;
@@ -61,7 +72,8 @@ async function saveStaff(fd: FormData) {
   const me = await getMe();
   if (me?.role !== "manager") return;
   const start = String(fd.get("start") ?? "") || null;
-  await supabaseAdmin().from("staff").update({ start_date: start, full_time: fd.get("ft") === "1" }).eq("id", String(fd.get("id")));
+  const dpw = Number(fd.get("dpw")) || null;
+  await supabaseAdmin().from("staff").update({ start_date: start, full_time: fd.get("ft") === "1", days_per_week: dpw && dpw >= 1 && dpw <= 7 ? dpw : null }).eq("id", String(fd.get("id")));
   revalidatePath("/more/time-off");
 }
 
@@ -71,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const isManager = me.role === "manager";
   const sb = await supabaseServer();
   const year = todayISO().slice(0, 4);
-  const [{ data: mine }, { data: all }, { data: owed }, { data: team }] = await Promise.all([
+  const [{ data: mine }, { data: all }, { data: owed }, { data: team }, { data: meRow }] = await Promise.all([
     sb.from("time_off_requests").select("id, kind, first_day, last_day, status, guest_help, note, made_up, makeup_shift").eq("staff_id", me.id).order("first_day", { ascending: false }),
     isManager
       ? sb.from("time_off_requests").select("id, kind, first_day, last_day, status, makeup_shift, note, created_at, staff:staff_id(first_name)").gte("last_day", todayISO()).order("first_day")
@@ -80,12 +92,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       ? sb.from("time_off_requests").select("id, kind, first_day, last_day, makeup_shift, staff:staff_id(first_name)").eq("status", "approved").eq("made_up", false).order("first_day")
       : Promise.resolve({ data: null }),
     isManager
-      ? sb.from("staff").select("id, first_name, last_name, start_date, full_time").eq("active", true).order("first_name")
+      ? sb.from("staff").select("id, first_name, last_name, start_date, full_time, days_per_week").eq("active", true).order("first_name")
       : Promise.resolve({ data: null }),
+    sb.from("staff").select("start_date, full_time, days_per_week").eq("id", me.id).single(),
   ]);
   // Unpaid and sick days still to make up (approved, past or upcoming, not yet marked made up).
   const myOwed = (mine ?? []).filter((r) => r.status === "approved" && needsMakeup(r.kind) && !r.made_up).reduce((a, r) => a + days(r.first_day, r.last_day), 0);
   const owedList = (owed ?? []).filter((r) => needsMakeup(r.kind));
+  const vacWeeks = meRow?.full_time ? vacationWeeks(meRow.start_date, todayISO()) : 0;
+  const vacDays = meRow?.days_per_week ? vacWeeks * meRow.days_per_week : null;
   const vacUsed = (mine ?? []).filter((r) => r.status !== "declined" && (r.kind === "Paid vacation" || r.kind === "Vacation") && r.first_day.startsWith(year)).reduce((a, r) => a + days(r.first_day, r.last_day), 0);
   const tag = (s: string) => <span className={`tag ${s === "approved" ? "ok" : s === "declined" ? "hot" : "low"}`}>{s[0].toUpperCase() + s.slice(1)}</span>;
 
@@ -139,13 +154,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               )) : <p style={{ margin: 0 }}>Nothing owed.</p>}
             </div>
             <details className="card" style={{ marginTop: 16 }}>
-              <summary style={{ cursor: "pointer" }}><b>Hire dates and full-time</b> <small className="note">(paid vacation is figured from these)</small></summary>
+              <summary style={{ cursor: "pointer" }}><b>Hire dates, full-time and days per week</b> <small className="note">(paid vacation is figured from these)</small></summary>
               {(team ?? []).filter((p) => p.first_name !== "Test").map((p) => (
                 <form action={saveStaff} key={p.id} className="row2" style={{ alignItems: "end", marginTop: 10 }}>
                   <input type="hidden" name="id" value={p.id} />
                   <div><label style={{ marginTop: 0 }}>{p.first_name} {p.last_name}</label><input type="date" name="start" defaultValue={p.start_date ?? ""} /></div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <select name="ft" defaultValue={p.full_time ? "1" : "0"}><option value="1">Full-time</option><option value="0">Part-time</option></select>
+                    <input name="dpw" type="number" min={1} max={7} defaultValue={p.days_per_week ?? ""} placeholder="days/wk" style={{ width: 70 }} />
                     <button className="minibtn dark">Save</button>
                   </div>
                 </form>
@@ -153,6 +169,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </details>
           </>
         )}
+
+        <div className="label">My time off this year</div>
+        <div className="card">
+          {meRow?.full_time ? (
+            vacWeeks ? (
+              <p style={{ margin: 0 }}><b>Paid vacation:</b> {vacDays !== null ? `${Math.max(0, vacDays - vacUsed)} of ${vacDays} days left` : `${vacWeeks} week${vacWeeks === 1 ? "" : "s"} (${vacUsed} day${vacUsed === 1 ? "" : "s"} requested)`}</p>
+            ) : <p style={{ margin: 0 }}><b>Paid vacation</b> starts after your first full year at Tone.</p>
+          ) : <p style={{ margin: 0 }}><b>Paid vacation</b> is for full-time team members.</p>}
+          <p style={{ margin: "6px 0 0" }}><b>To make up:</b> {myOwed ? `${myOwed} day${myOwed === 1 ? "" : "s"}` : "nothing right now"}</p>
+        </div>
 
         <div className="label">Ask for time off</div>
         <form action={ask} className="card">
