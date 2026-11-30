@@ -51,6 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <Header title="More" sub="Forms and links" />
       <main>
+        {sp.viewas === "backfailed" && <p className="warn">Switching back didn&apos;t work that time. Tap &quot;Back to …&quot; in the bar at the top again.</p>}
         <PushToggle />
         <div className="q" style={{ marginBottom: 16 }}>
           <a href="/announcements"><Icon name="megaphone" />Announcements</a>

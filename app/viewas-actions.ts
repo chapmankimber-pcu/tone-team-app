@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { getMe, supabaseServer } from "@/lib/supabase/server";
+import { getMe } from "@/lib/supabase/server";
 import { endViewAs, startViewAs, viewAsReturnId } from "@/lib/viewAs";
 
 export async function viewAs(fd: FormData) {
@@ -13,11 +13,8 @@ export async function viewAs(fd: FormData) {
 }
 
 export async function backToMe() {
-  if (!(await endViewAs())) {
-    // Couldn't restore the manager, so don't leave them signed in as someone else.
-    const sb = await supabaseServer();
-    await sb.auth.signOut();
-    redirect("/login");
-  }
-  redirect("/more");
+  const r = await endViewAs();
+  // Never sign anyone out here (a double tap used to do that and the login email limit then locked
+  // Kimber out, 2026-11-30). If switching back fails, stay put and show a message with a retry.
+  redirect(r === "failed" ? "/more?viewas=backfailed" : "/more");
 }

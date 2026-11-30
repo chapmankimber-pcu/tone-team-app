@@ -53,9 +53,15 @@ export async function startViewAs(realManagerId: string, targetId: string): Prom
   return true;
 }
 
-export async function endViewAs(): Promise<boolean> {
+/**
+ * "ok" = back as the manager. "already" = there was nothing to switch back from (e.g. a second tap
+ * after the first one already worked), so leave whoever is signed in alone. "failed" = couldn't restore.
+ */
+export async function endViewAs(): Promise<"ok" | "already" | "failed"> {
   const id = await viewAsReturnId();
-  (await cookies()).delete(COOKIE);
-  if (!id) return false;
-  return signInAs(id);
+  if (!id) return "already";
+  // Try twice before giving up; only then clear the cookie.
+  const ok = (await signInAs(id)) || (await signInAs(id));
+  if (ok) (await cookies()).delete(COOKIE);
+  return ok ? "ok" : "failed";
 }
