@@ -2,11 +2,24 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import Header from "@/components/Header";
 import Back from "@/components/Back";
-import { getMe, supabaseServer } from "@/lib/supabase/server";
+import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { shortDay, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/push";
 
-const KINDS = ["Vacation", "Personal", "Sick (same day)", "Education or class", "Family or bereavement", "Other"];
+// Handbook 2027, section 9. Old requests may still use older names ("Vacation", "Personal", ...).
+const KINDS = ["Paid vacation", "Unpaid day", "Sick (same day)", "Bereavement", "Education or class", "Other"];
+/** Days that must be made up (handbook 9.2 and 9.4). Bereavement never counts. */
+const needsMakeup = (kind: string) => kind === "Unpaid day" || kind === "Personal" || kind.startsWith("Sick");
+const WEEK = 7 * 864e5;
+/** Handbook 9.3: 8 weeks for vacations or extended leave, 4 weeks for a single shift. */
+function shortNotice(kind: string, first: string, last: string, askedOn: string): string | null {
+  if (kind.startsWith("Sick") || kind === "Bereavement") return null;
+  const lead = Date.parse(first) - Date.parse(askedOn.slice(0, 10));
+  const single = first === last;
+  if (single && lead < 4 * WEEK) return "Less than 4 weeks' notice";
+  if (!single && lead < 8 * WEEK) return "Less than 8 weeks' notice";
+  return null;
+}
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 
 async function ask(fd: FormData) {
@@ -34,26 +47,51 @@ async function decide(fd: FormData) {
   revalidatePath("/more/time-off");
 }
 
+async function markMadeUp(fd: FormData) {
+  "use server";
+  const me = await getMe();
+  if (me?.role !== "manager") return;
+  const sb = await supabaseServer();
+  await sb.from("time_off_requests").update({ made_up: fd.get("v") === "1" }).eq("id", String(fd.get("id")));
+  revalidatePath("/more/time-off");
+}
+
+async function saveStaff(fd: FormData) {
+  "use server";
+  const me = await getMe();
+  if (me?.role !== "manager") return;
+  const start = String(fd.get("start") ?? "") || null;
+  await supabaseAdmin().from("staff").update({ start_date: start, full_time: fd.get("ft") === "1" }).eq("id", String(fd.get("id")));
+  revalidatePath("/more/time-off");
+}
+
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const me = (await getMe())!;
   const isManager = me.role === "manager";
   const sb = await supabaseServer();
   const year = todayISO().slice(0, 4);
-  const [{ data: mine }, { data: staffRow }, { data: all }] = await Promise.all([
-    sb.from("time_off_requests").select("id, kind, first_day, last_day, status, guest_help, note").eq("staff_id", me.id).order("first_day", { ascending: false }),
-    sb.from("staff").select("time_off_days").eq("id", me.id).single(),
+  const [{ data: mine }, { data: all }, { data: owed }, { data: team }] = await Promise.all([
+    sb.from("time_off_requests").select("id, kind, first_day, last_day, status, guest_help, note, made_up, makeup_shift").eq("staff_id", me.id).order("first_day", { ascending: false }),
     isManager
-      ? sb.from("time_off_requests").select("id, kind, first_day, last_day, status, makeup_shift, note, staff:staff_id(first_name)").gte("last_day", todayISO()).order("first_day")
+      ? sb.from("time_off_requests").select("id, kind, first_day, last_day, status, makeup_shift, note, created_at, staff:staff_id(first_name)").gte("last_day", todayISO()).order("first_day")
+      : Promise.resolve({ data: null }),
+    isManager
+      ? sb.from("time_off_requests").select("id, kind, first_day, last_day, makeup_shift, staff:staff_id(first_name)").eq("status", "approved").eq("made_up", false).order("first_day")
+      : Promise.resolve({ data: null }),
+    isManager
+      ? sb.from("staff").select("id, first_name, last_name, start_date, full_time").eq("active", true).order("first_name")
       : Promise.resolve({ data: null }),
   ]);
-  const allowance = staffRow?.time_off_days as number | null;
-  const used = (mine ?? []).filter((r) => r.status !== "declined" && r.first_day.startsWith(year)).reduce((a, r) => a + days(r.first_day, r.last_day), 0);
+  // Unpaid and sick days still to make up (approved, past or upcoming, not yet marked made up).
+  const myOwed = (mine ?? []).filter((r) => r.status === "approved" && needsMakeup(r.kind) && !r.made_up).reduce((a, r) => a + days(r.first_day, r.last_day), 0);
+  const owedList = (owed ?? []).filter((r) => needsMakeup(r.kind));
+  const vacUsed = (mine ?? []).filter((r) => r.status !== "declined" && (r.kind === "Paid vacation" || r.kind === "Vacation") && r.first_day.startsWith(year)).reduce((a, r) => a + days(r.first_day, r.last_day), 0);
   const tag = (s: string) => <span className={`tag ${s === "approved" ? "ok" : s === "declined" ? "hot" : "low"}`}>{s[0].toUpperCase() + s.slice(1)}</span>;
 
   return (
     <>
-      <Header title="Time off" sub={allowance === null ? "Unlimited days while goals are met" : `${Math.max(0, allowance - used)} of ${allowance} unpaid days left in ${year}`} />
+      <Header title="Time off" sub={myOwed ? `${myOwed} day${myOwed === 1 ? "" : "s"} still to make up` : "Unpaid days are unlimited while your goals are met"} />
       <main>
         <Back />
         {sp.sent && <div className="warn">Request sent. You&apos;ll see the answer here.</div>}
@@ -68,6 +106,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <div className="tx">
                     <b>{(r.staff as unknown as { first_name: string })?.first_name} · {r.kind}</b>
                     <small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {days(r.first_day, r.last_day)} day(s)</small>
+                    {shortNotice(r.kind, r.first_day, r.last_day, r.created_at) && <small><span className="tag hot">{shortNotice(r.kind, r.first_day, r.last_day, r.created_at)}</span></small>}
+                    {needsMakeup(r.kind) && !r.makeup_shift && <small>No make-up shift entered yet.</small>}
                     {r.makeup_shift && <small>Make-up shift: {r.makeup_shift}</small>}
                     {r.note && <small>“{r.note}”</small>}
                     <form action={decide}>
@@ -85,6 +125,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <div className="li" key={r.id}><div className="tx"><b>{(r.staff as unknown as { first_name: string })?.first_name}</b><small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {r.kind}</small></div></div>
               )) : <p style={{ margin: 0 }}>No one yet.</p>}
             </div>
+            <div className="label">Days to make up</div>
+            <div className="card">
+              {owedList.length ? owedList.map((r) => (
+                <div className="li" key={r.id}>
+                  <div className="tx">
+                    <b>{(r.staff as unknown as { first_name: string })?.first_name} · {r.kind}</b>
+                    <small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {days(r.first_day, r.last_day)} day(s)</small>
+                    <small>{r.makeup_shift ? `Make-up: ${r.makeup_shift}` : "No make-up shift yet"}</small>
+                  </div>
+                  <form action={markMadeUp}><input type="hidden" name="id" value={r.id} /><button className="minibtn dark" name="v" value="1">Made up</button></form>
+                </div>
+              )) : <p style={{ margin: 0 }}>Nothing owed.</p>}
+            </div>
+            <details className="card" style={{ marginTop: 16 }}>
+              <summary style={{ cursor: "pointer" }}><b>Hire dates and full-time</b> <small className="note">(paid vacation is figured from these)</small></summary>
+              {(team ?? []).filter((p) => p.first_name !== "Test").map((p) => (
+                <form action={saveStaff} key={p.id} className="row2" style={{ alignItems: "end", marginTop: 10 }}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <div><label style={{ marginTop: 0 }}>{p.first_name} {p.last_name}</label><input type="date" name="start" defaultValue={p.start_date ?? ""} /></div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <select name="ft" defaultValue={p.full_time ? "1" : "0"}><option value="1">Full-time</option><option value="0">Part-time</option></select>
+                    <button className="minibtn dark">Save</button>
+                  </div>
+                </form>
+              ))}
+            </details>
           </>
         )}
 
@@ -96,7 +162,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <div><label htmlFor="f">First day</label><input id="f" name="first" type="date" min={todayISO()} required /></div>
             <div><label htmlFor="l">Last day</label><input id="l" name="last" type="date" min={todayISO()} /></div>
           </div>
-          <div className="warn">Check the current station schedule and select a make-up shift if necessary. The front desk moves any booked guests.</div>
+          <div className="warn">Ask at least 8 weeks ahead for a vacation or extended leave, and 4 weeks ahead for a single shift. Every unpaid or sick day must be made up: check the station schedule and enter your make-up shift (sick days: the next available Saturday, or a weekday you don&apos;t normally work if you work Saturdays). The front desk moves any booked guests.</div>
           <label htmlFor="mk">Make-up shift (if needed)</label>
           <input id="mk" name="makeup" placeholder="e.g. Sat Dec 12, 9 to 3, station 4" />
           <label htmlFor="n">Note (optional)</label>
@@ -109,12 +175,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="card">
           {mine && mine.length ? mine.map((r) => (
             <div className="li" key={r.id}>
-              <div className="tx"><b>{r.kind}</b><small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {days(r.first_day, r.last_day)} day(s)</small></div>
+              <div className="tx"><b>{r.kind}</b><small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {days(r.first_day, r.last_day)} day(s)</small>{r.status === "approved" && needsMakeup(r.kind) && <small>{r.made_up ? "Made up ✓" : r.makeup_shift ? `Make-up: ${r.makeup_shift}` : "Needs a make-up shift"}</small>}</div>
               {tag(r.status)}
             </div>
           )) : <p style={{ margin: 0 }}>No requests yet.</p>}
         </div>
-        <p className="note">Days left counts every calendar day in a request (pending or approved) this year.</p>
+        <p className="note">Bereavement never counts against your time off. Sick and unpaid days count until they are made up, then you earn them back. Full rules: More › Handbook, section 9.{vacUsed ? ` Paid vacation requested in ${year}: ${vacUsed} day(s).` : ""}</p>
       </main>
     </>
   );
