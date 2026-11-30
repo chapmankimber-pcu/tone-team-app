@@ -2,9 +2,12 @@ import { revalidatePath } from "next/cache";
 import Header from "@/components/Header";
 import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
-import { stamp, todayISO } from "@/lib/dates";
+import { stamp, todayISO, TZ } from "@/lib/dates";
+import { appointmentsCached } from "@/lib/phorest";
 
-const TABS = { opening: "Opening", closing: "Closing", last_out: "Last out", laundry: "Laundry" } as const;
+const TABS = { opening: "Opening", closing: "Closing", last_out: "Last out", laundry: "Laundry", foils: "Foils" } as const;
+const LAUNDRY = ["Added a load to the washer", "Switched to the dryer", "Folded and stocked", "Checked, nothing needed"];
+const FOILS = 60; // each stylist tears 60 foils per shift (Kimber 2026-11-30)
 type Kind = keyof typeof TABS;
 
 async function toggle(fd: FormData) {
@@ -15,6 +18,27 @@ async function toggle(fd: FormData) {
   const task = String(fd.get("task")), day = todayISO();
   if (fd.get("done") === "1") await sb.from("duty_checks").delete().eq("task_id", task).eq("day", day);
   else await sb.from("duty_checks").insert({ task_id: task, day, done_by: me.id });
+  revalidatePath("/more/duties");
+}
+
+async function logChore(fd: FormData) {
+  "use server";
+  const me = await getMe();
+  const kind = String(fd.get("kind"));
+  if (!me || (kind !== "laundry" && kind !== "foils")) return;
+  const what = kind === "laundry" ? String(fd.get("what") ?? "") : String(FOILS);
+  if (kind === "laundry" && !LAUNDRY.includes(what)) return;
+  const sb = await supabaseServer();
+  await sb.from("chore_log").insert({ kind, day: todayISO(), what, staff_id: me.id });
+  revalidatePath("/more/duties");
+}
+
+async function undoChore(fd: FormData) {
+  "use server";
+  const me = await getMe();
+  if (!me) return;
+  const sb = await supabaseServer();
+  await sb.from("chore_log").delete().eq("id", String(fd.get("id")));
   revalidatePath("/more/duties");
 }
 
@@ -58,17 +82,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         sb.from("zone_assignments").select("zone, staff_id").eq("month", editMonth),
       ])
     : [{ data: null }, { data: null }];
+  const chore = tab === "laundry" || tab === "foils";
+  const [{ data: log }, working] = chore
+    ? await Promise.all([
+        sb.from("chore_log").select("id, what, at, staff_id, staff:staff_id(first_name)").eq("kind", tab).eq("day", day).order("at", { ascending: false }),
+        tab === "foils" ? workingToday(sb, day) : Promise.resolve([]),
+      ])
+    : [{ data: null }, []];
   const done = new Map((checks ?? []).map((c) => [c.task_id, c]));
   const groups = [...new Set((tasks ?? []).map((t) => t.grp))];
   const who = (z: string) => (assigned ?? []).filter((a) => a.zone === z).map((a) => (a.staff as unknown as { first_name: string })?.first_name).join(" & ");
   const count = (tasks ?? []).filter((t) => done.has(t.id)).length;
   return (
     <>
-      <Header title="Salon responsibilities" sub={`Today · ${count} of ${(tasks ?? []).length} ${TABS[tab].toLowerCase()} tasks done`} />
+      <Header title="Salon responsibilities" sub={chore ? "Today" : `Today · ${count} of ${(tasks ?? []).length} ${TABS[tab].toLowerCase()} tasks done`} />
       <main>
         <Back />
         <nav className="seg">{(Object.keys(TABS) as Kind[]).map((k) => <a key={k} className="segbtn" href={`/more/duties?t=${k}`} aria-pressed={k === tab}>{TABS[k]}</a>)}</nav>
-        {groups.length ? groups.map((g) => (
+        {tab === "laundry" && <Laundry log={log ?? []} meId={me.id} isManager={isManager} />}
+        {tab === "foils" && <Foils log={log ?? []} meId={me.id} working={working} />}
+        {chore ? null : groups.length ? groups.map((g) => (
           <div key={g}>
             <div className="label">{g}{tab === "closing" && (zones ?? []).some((z) => z.name === g) ? ` · ${who(g) || "not assigned"}` : ""}</div>
             <div className="card">
@@ -115,8 +148,100 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </form>
           </details>
         )}
-        <p className="note">Checklist resets every day. Closing zone assignments change monthly; Kimber sets them.</p>
+        {!chore && <p className="note">Checklist resets every day. Closing zone assignments change monthly; Kimber sets them.</p>}
       </main>
     </>
   );
+}
+
+type LogRow = { id: string; what: string | null; at: string; staff_id: string; staff: unknown };
+const first = (r: LogRow) => (r.staff as { first_name: string } | null)?.first_name ?? "Someone";
+const time = (ts: string) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(ts));
+
+/** Laundry gets checked once an hour: log what you did; the top shows when the next check is due. */
+function Laundry({ log, meId, isManager }: { log: LogRow[]; meId: string; isManager: boolean }) {
+  const last = log[0];
+  const mins = last ? Math.floor((Date.now() - Date.parse(last.at)) / 60000) : null;
+  const due = last ? new Date(Date.parse(last.at) + 3600_000).toISOString() : null;
+  return (
+    <>
+      <div className="card" style={{ marginTop: 10 }}>
+        {last ? (
+          <p style={{ margin: 0 }}>
+            Last check <b>{time(last.at)}</b> by {first(last)}.{" "}
+            {mins! >= 60 ? <span className="tag hot">Overdue, check now</span> : <span className="tag ok">Next due {time(due!)}</span>}
+          </p>
+        ) : <p style={{ margin: 0 }}>No laundry check yet today. <span className="tag hot">Check now</span></p>}
+      </div>
+      <div className="label">I just checked the laundry and…</div>
+      <div className="card">
+        {LAUNDRY.map((w) => (
+          <form action={logChore} key={w}>
+            <input type="hidden" name="kind" value="laundry" />
+            <input type="hidden" name="what" value={w} />
+            <button className="btn ghost" style={{ marginTop: 8 }}>{w}</button>
+          </form>
+        ))}
+      </div>
+      <div className="label">Today&apos;s checks</div>
+      <div className="card">
+        {log.length ? log.map((r) => (
+          <div className="item" key={r.id}>
+            <span>{r.what}<br /><small className="note">{first(r)}</small></span>
+            <span className="m">{time(r.at)}{(r.staff_id === meId || isManager) && <form action={undoChore}><input type="hidden" name="id" value={r.id} /><button className="linkbtn">Undo</button></form>}</span>
+          </div>
+        )) : <p style={{ margin: 0 }}>Nothing logged yet.</p>}
+      </div>
+      <p className="note">Laundry gets checked once an hour. Log every check, even when nothing needed doing.</p>
+    </>
+  );
+}
+
+/** Each stylist tears 60 foils during each shift. Shows who's working today (from Phorest) and who's done. */
+function Foils({ log, meId, working }: { log: LogRow[]; meId: string; working: { id: string; first_name: string }[] }) {
+  const mine = log.find((r) => r.staff_id === meId);
+  const doneBy = new Map(log.map((r) => [r.staff_id, r]));
+  return (
+    <>
+      <div className="card" style={{ marginTop: 10 }}>
+        {mine ? (
+          <p style={{ margin: 0 }}><span className="tag ok">Done</span> You logged your {FOILS} foils at {time(mine.at)}.{" "}
+            <form action={undoChore} style={{ display: "inline" }}><input type="hidden" name="id" value={mine.id} /><button className="linkbtn">Undo</button></form></p>
+        ) : (
+          <form action={logChore}>
+            <input type="hidden" name="kind" value="foils" />
+            <p style={{ margin: 0 }}>Tear {FOILS} foils during your shift, then tap below.</p>
+            <button className="btn">I tore my {FOILS} foils</button>
+          </form>
+        )}
+      </div>
+      <div className="label">Today</div>
+      <div className="card">
+        {working.length ? working.map((p) => (
+          <div className="item" key={p.id}>
+            <span>{p.first_name}</span>
+            <span className="m">{doneBy.has(p.id) ? `✓ ${time(doneBy.get(p.id)!.at)}` : "Not yet"}</span>
+          </div>
+        )) : log.map((r) => (
+          <div className="item" key={r.id}><span>{first(r)}</span><span className="m">✓ {time(r.at)}</span></div>
+        ))}
+        {!working.length && !log.length && <p style={{ margin: 0 }}>Nobody has logged foils yet today.</p>}
+      </div>
+      <p className="note">The list shows stylists with guests on the books today in Phorest.</p>
+    </>
+  );
+}
+
+/** Stylists with appointments today in Phorest (the people who owe foils this shift). */
+async function workingToday(sb: Awaited<ReturnType<typeof supabaseServer>>, day: string) {
+  try {
+    const [appts, { data: staff }] = await Promise.all([
+      appointmentsCached(day, day),
+      sb.from("staff").select("id, first_name, phorest_staff_id").eq("active", true).neq("role", "support").not("phorest_staff_id", "is", null).order("first_name"),
+    ]);
+    const on = new Set(appts.filter((a) => a.activationState !== "CANCELED" && !a.deleted).map((a) => a.staffId));
+    return (staff ?? []).filter((s) => on.has(s.phorest_staff_id as string)).map((s) => ({ id: s.id as string, first_name: s.first_name as string }));
+  } catch {
+    return [];
+  }
 }
