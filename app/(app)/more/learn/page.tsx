@@ -50,6 +50,7 @@ export default async function Page() {
       <Header title="Learn" sub={isManager ? "Training, test-outs and sign-offs" : "Your training and test-outs"} />
       <main>
         <Back />
+        <a href="/more/huddles" className="note" style={{ display: "inline-block", margin: "0 0 10px" }}>▶︎ Weekly huddles ›</a>
         {isManager && (
           <>
             <div className="label">Needs review ({queue.length})</div>

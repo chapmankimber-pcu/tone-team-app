@@ -19,13 +19,26 @@ export default async function Home() {
       return null;
     }
   })();
-  const [me0, cal, { data: ev }, { data: ann }, { data: quotes }, { data: amen }] = await Promise.all([
+  // Newest required huddle this person hasn't marked watched (Kimber 2026-11-30: new huddles are required).
+  const hudP = (async () => {
+    const who = await getMe();
+    if (!who) return null;
+    const [{ data: hs }, { data: vs }] = await Promise.all([
+      sb.from("huddles").select("id, title, huddle_date").eq("required", true).order("huddle_date", { ascending: false }).limit(20),
+      sb.from("huddle_views").select("huddle_id").eq("staff_id", who.id),
+    ]);
+    const done = new Set((vs ?? []).map((v) => v.huddle_id));
+    const todo = (hs ?? []).filter((h) => !done.has(h.id));
+    return todo.length ? { next: todo[0], more: todo.length - 1 } : null;
+  })();
+  const [me0, cal, { data: ev }, { data: ann }, { data: quotes }, { data: amen }, hud] = await Promise.all([
     getMe(),
     calP,
     sb.from("events").select("title, starts_at, all_day").eq("show_countdown", true).gte("starts_at", today).order("starts_at").limit(1).maybeSingle(),
     sb.from("announcements").select("title, body, posted_at").order("posted_at", { ascending: false }).limit(1).maybeSingle(),
     sb.from("quotes").select("text, author").order("sort"),
     sb.from("amenities").select("section, item, options").order("section").order("sort"),
+    hudP,
   ]);
   const me = me0!;
   const calWhen = (e: CalEvent) =>
@@ -48,6 +61,18 @@ export default async function Home() {
             </div>
             <div className="cdn"><b>{daysUntil(evDay)}</b><span>days</span></div>
           </div>
+        )}
+        {hud && (
+          <>
+            <div className="label">Huddle to watch</div>
+            <a className="card hud" href={`/more/huddles/${hud.next.id}`}>
+              <span className="pl" aria-hidden="true">▶︎</span>
+              <span>
+                <b>{hud.next.title}</b><br />
+                <small className="note">Tap to watch, then mark it watched{hud.more > 0 ? ` · ${hud.more} more waiting` : ""}</small>
+              </span>
+            </a>
+          </>
         )}
         <div className="label">Latest announcement</div>
         <div className="card ann">
