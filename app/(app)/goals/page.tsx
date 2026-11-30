@@ -204,7 +204,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <div className="card">
               {isManager ? (
                 ret && ret.length ? [...ret].sort((a, b) => pct(b) - pct(a)).map((r) => <RetMeter key={r.staff_id} label={name.get(r.staff_id) ?? "Stylist"} r={r} />)
-                  : <p style={{ margin: 0 }}>Retention appears after tonight&apos;s sync.</p>
+                  : <p style={{ margin: 0 }}>Retention updates on the 1st of each month.</p>
               ) : mine ? (
                 <>
                   <div className="big-num">{pct(mine)}%</div>
@@ -213,8 +213,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   </p>
                   <RetMeter label="Came back within 90 days" r={mine} />
                 </>
-              ) : <p style={{ margin: 0 }}>Your retention appears after tonight&apos;s sync.</p>}
-              {win && <p className="note" style={{ margin: "6px 0 0" }}>{win}</p>}
+              ) : <p style={{ margin: 0 }}>Your retention updates on the 1st of each month.</p>}
+              {win && <p className="note" style={{ margin: "6px 0 0" }}>{win} · counted on the 1st of each month</p>}
             </div>
             <p className="note">Retention = guests who came back to the same stylist within 90 days. {NEEDED}% or more is needed for a price increase.</p>
           </>

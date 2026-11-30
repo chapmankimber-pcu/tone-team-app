@@ -3,7 +3,7 @@ import "server-only";
 // Phorest's Staff Performance report is not in the API, so these are Tone's own counts from
 // appointments, sales export, guest first-visit dates and the work schedule.
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { clientFirstVisit, listAppointments, listServices, salesTotals, scheduledMinutes, type Appointment } from "@/lib/phorest";
+import { clientFirstVisit, listAppointments, retentionByStylist, listServices, salesTotals, scheduledMinutes, type Appointment } from "@/lib/phorest";
 import { COLOR_CATEGORY, isUpgrade } from "@/lib/upgrades";
 import { TZ } from "@/lib/dates";
 
@@ -94,8 +94,19 @@ export async function computeMonth(month: string) {
     });
   }
 
-  // Retention: the nightly 90-day number as it stood at the end of the month.
-  const { data: ret } = await db.from("stylist_retention").select("staff_id, guests, returned, as_of").lte("as_of", addDays(to, 1)).gte("as_of", from).order("as_of", { ascending: false });
+  // Retention, counted once a month (Kimber 2026-11-30) as of the 1st after this month:
+  // guests first seen 180-91 days before, did they come back to the same stylist within 90 days?
+  const asOf = addDays(to, 1), wStart = addDays(asOf, -180), wEnd = addDays(asOf, -91);
+  const past: Appointment[] = [];
+  for (let k = 0; k < 6; k++) {
+    const a = addDays(wStart, k * 30), b = addDays(wStart, k * 30 + 29);
+    past.push(...(await listAppointments(a, b < to ? b : to)));
+  }
+  const retMap = retentionByStylist(past, wStart, wEnd);
+  const retRows = [...retMap.entries()].filter(([pid]) => idFor.has(pid))
+    .map(([pid, r]) => ({ staff_id: idFor.get(pid)!, as_of: asOf, window_start: wStart, window_end: wEnd, guests: r.guests, returned: r.returned }));
+  if (retRows.length) await db.from("stylist_retention").upsert(retRows);
+  const ret = retRows;
   const sales = await salesP;
   for (const s of sales) {
     if (!idFor.has(s.staffId)) continue;
