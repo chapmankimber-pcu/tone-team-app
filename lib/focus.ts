@@ -16,15 +16,22 @@ export type Focus = {
 };
 
 const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
-const ADDON = /gloss|toner|treatment|mask|ritual|olaplex|k18|bond|conditioning|scalp|blowout add|add[- ]?on/i;
+// Kimber's Upgrades list (2026-11-30): Gloss refresh, Standard / Tailored / Demineralizing treatment,
+// Beautiful & Tailored, Express Scalp Facial, any waxing service. Used alongside Phorest's Upgrades category.
+const ADDON = /gloss refresh|standard treatment|tailored treatment|demineraliz|beautiful\s*(&|and)\s*tailored|scalp facial|wax/i;
 
 // Tone is open Tuesday to Friday plus every other Saturday (Kimber 2026-11-30).
 // `satAnchor` is any one open Saturday (YYYY-MM-DD); Saturdays an even number of weeks from it are open.
-// Without an anchor, Saturdays don't count yet.
+// First known open Saturday: 2026-12-05 (Kimber 2026-11-30). A settings row "open_saturday" can override it.
 const DAY = 864e5;
-export function openDays(a: string, b: string, satAnchor: string | null): number {
+const SAT_ANCHOR = "2026-12-05";
+// Whole-salon closures (inclusive). Holiday break 2026-12-24 to 2027-01-04 (Kimber 2026-11-30).
+const CLOSED: [string, string][] = [["2026-12-24", "2027-01-04"]];
+export function openDays(a: string, b: string, satAnchor: string | null = SAT_ANCHOR): number {
   let n = 0;
   for (let t = Date.parse(a); t <= Date.parse(b); t += DAY) {
+    const iso = new Date(t).toISOString().slice(0, 10);
+    if (CLOSED.some(([x, y]) => iso >= x && iso <= y)) continue;
     const wd = new Date(t).getUTCDay();
     if (wd >= 2 && wd <= 5) n++;
     else if (wd === 6 && satAnchor && Math.round((t - Date.parse(satAnchor)) / DAY / 7) % 2 === 0) n++;
@@ -50,7 +57,7 @@ export function pickFocus(o: {
 
   let svcBehind = 0, prodLeftPerDay = 0, daysLeft = 0;
   if (period && today >= period.starts_on && today <= period.ends_on) {
-    const sat = o.satAnchor ?? null;
+    const sat = o.satAnchor ?? SAT_ANCHOR;
     const total = Math.max(1, openDays(period.starts_on, period.ends_on, sat));
     const elapsed = today > period.starts_on ? openDays(period.starts_on, dayBefore(today), sat) : 0; // open days finished before today
     daysLeft = total - elapsed;
@@ -82,8 +89,8 @@ export function pickFocus(o: {
     };
   }
   if (top?.key === "service") {
-    // Add-ons = Phorest's Upgrades category (Kimber 2026-11-30); the name guess is only a backup if Phorest didn't answer.
-    const isAddon = (s: string) => (o.upgrades?.size ? o.upgrades.has(s.trim().toLowerCase()) : ADDON.test(s));
+    // Add-ons = Phorest's Upgrades category, plus Kimber's named list in case a name differs (2026-11-30).
+    const isAddon = (s: string) => !!o.upgrades?.has(s.trim().toLowerCase()) || ADDON.test(s);
     const open = guests.filter((g) => !g.services.some(isAddon));
     return {
       key: "service", title: "service sales",
