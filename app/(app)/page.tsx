@@ -3,6 +3,7 @@ import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { upcomingEvents, type CalEvent } from "@/lib/calendar";
 import Icon from "@/components/Icon";
 import SlackLink from "@/components/SlackLink";
+import TrainTopics from "@/components/TrainTopics";
 import { QUICK } from "@/lib/quickLinks";
 import { daysUntil, greeting, longDate, todayISO, weekIndex, TZ } from "@/lib/dates";
 
@@ -85,6 +86,7 @@ export default async function Home() {
           ) : <p style={{ margin: 0 }}>No announcements yet.</p>}
           <a className="more" href="/announcements">See all announcements ›</a>
         </div>
+        <TrainTopics meId={me.id} isManager={me.role === "manager"} />
         <SlackLink />
         <div className="label">Quick links</div>
         <div className="q">
