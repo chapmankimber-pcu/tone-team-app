@@ -226,3 +226,20 @@ a.li { color: var(--ink); text-decoration: none; }
 .card.mform label { font-size: 14px; }
 .card.mform > label:first-child { margin-top: 0; }
 .card.mform .btn { margin-top: 14px; }
+
+/* Handbook */
+.hb .btn { text-align: center; text-decoration: none; margin: 0 0 4px; }
+.hb-sec { margin-top: 10px; padding: 0; }
+.hb-sec summary { cursor: pointer; padding: 14px 16px; font: 400 18px/1.25 var(--serif); color: var(--brand); list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+.hb-sec summary::-webkit-details-marker { display: none; }
+.hb-sec summary::after { content: "+"; font: 400 20px/1 var(--sans); color: var(--taupe); }
+.hb-sec[open] summary::after { content: "–"; }
+.hb-body { padding: 0 16px 14px; font-size: 15px; }
+.hb-body h3 { font: italic 400 18px/1.25 var(--serif); color: var(--brand); margin: 18px 0 6px; }
+.hb-body p, .hb-body li { margin: 0 0 8px; }
+.hb-body ul, .hb-body ol { padding-left: 20px; margin: 0 0 8px; }
+.hb-tw { overflow-x: auto; margin: 0 -4px 10px; }
+.hb-body table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.hb-body th, .hb-body td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+.hb-body th { font-weight: 600; color: var(--taupe); }
+.hb-org svg { width: 100%; height: auto; display: block; }

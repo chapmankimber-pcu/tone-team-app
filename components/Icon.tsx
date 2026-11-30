@@ -1,5 +1,6 @@
 const I: Record<string, string> = {
   megaphone: '<path d="M3 10v4h4l8 5V5L7 10z"/><path d="M18 9a4 4 0 0 1 0 6"/>',
+  book: '<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v14h-6"/>',
   cart: '<path d="M3 5h3l2 11h10l2-8H7"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>',
   cal: '<path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"/>',
   hair: '<path d="M8 3c-2 6 2 8 0 18M12 3c-2 6 2 8 0 18M16 3c-2 6 2 8 0 18"/>',
