@@ -17,7 +17,21 @@ export type Focus = {
 
 const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const ADDON = /gloss|toner|treatment|mask|ritual|olaplex|k18|bond|conditioning|scalp|blowout add|add[- ]?on/i;
-const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+
+// Tone is open Tuesday to Friday plus every other Saturday (Kimber 2026-11-30).
+// `satAnchor` is any one open Saturday (YYYY-MM-DD); Saturdays an even number of weeks from it are open.
+// Without an anchor, Saturdays don't count yet.
+const DAY = 864e5;
+export function openDays(a: string, b: string, satAnchor: string | null): number {
+  let n = 0;
+  for (let t = Date.parse(a); t <= Date.parse(b); t += DAY) {
+    const wd = new Date(t).getUTCDay();
+    if (wd >= 2 && wd <= 5) n++;
+    else if (wd === 6 && satAnchor && Math.round((t - Date.parse(satAnchor)) / DAY / 7) % 2 === 0) n++;
+  }
+  return n;
+}
+const dayBefore = (d: string) => new Date(Date.parse(d) - DAY).toISOString().slice(0, 10);
 
 export function pickFocus(o: {
   today: string;
@@ -27,6 +41,8 @@ export function pickFocus(o: {
   svc: number; svcGoal: number;
   prod: number; prodGoal: number;
   retention: number | null; // 0-100, last nightly check
+  upgrades?: Set<string>; // service names in Phorest's Upgrades category
+  satAnchor?: string | null;
 }): Focus {
   const { today, guests, period } = o;
   const notRebooked = guests.filter((g) => !g.rebooked);
@@ -34,8 +50,9 @@ export function pickFocus(o: {
 
   let svcBehind = 0, prodLeftPerDay = 0, daysLeft = 0;
   if (period && today >= period.starts_on && today <= period.ends_on) {
-    const total = days(period.starts_on, period.ends_on);
-    const elapsed = days(period.starts_on, today) - 1; // whole days finished before today
+    const sat = o.satAnchor ?? null;
+    const total = Math.max(1, openDays(period.starts_on, period.ends_on, sat));
+    const elapsed = today > period.starts_on ? openDays(period.starts_on, dayBefore(today), sat) : 0; // open days finished before today
     daysLeft = total - elapsed;
     const share = elapsed / total;
     if (o.svcGoal) {
@@ -55,7 +72,7 @@ export function pickFocus(o: {
   if (top?.key === "retail") {
     return {
       key: "retail", title: "retail",
-      why: `Retail is your biggest gap: ${money(o.prod)} of ${money(o.prodGoal)} so far. To finish on goal you need about ${money(prodLeftPerDay)} a day for the ${daysLeft} day${daysLeft === 1 ? "" : "s"} left.`,
+      why: `Retail is your biggest gap: ${money(o.prod)} of ${money(o.prodGoal)} so far. To finish on goal you need about ${money(prodLeftPerDay)} a day for the ${daysLeft} open day${daysLeft === 1 ? "" : "s"} left.`,
       plan: [
         `Today's retail target: ${money(prodLeftPerDay)}.`,
         "During each service, choose one product for that guest's hair goal and use it on them.",
@@ -65,16 +82,18 @@ export function pickFocus(o: {
     };
   }
   if (top?.key === "service") {
-    const open = guests.filter((g) => !g.services.some((s) => ADDON.test(s)));
+    // Add-ons = Phorest's Upgrades category (Kimber 2026-11-30); the name guess is only a backup if Phorest didn't answer.
+    const isAddon = (s: string) => (o.upgrades?.size ? o.upgrades.has(s.trim().toLowerCase()) : ADDON.test(s));
+    const open = guests.filter((g) => !g.services.some(isAddon));
     return {
       key: "service", title: "service sales",
       why: `Service sales are your biggest gap: about ${money(svcBehind)} behind where you'd be on pace for ${money(o.svcGoal)}.`,
       plan: [
         open.length
-          ? `Offer one add-on (gloss, treatment or bond builder) in the consultation for the ${open.length} guest${open.length === 1 ? "" : "s"} below who don't have one booked.`
-          : "Every guest today already has an add-on, so look for an upgrade (more foils, longer service) in each consultation.",
+          ? `Offer one upgrade from the Upgrades menu in the consultation for the ${open.length} guest${open.length === 1 ? "" : "s"} below who don't have one booked.`
+          : "Every guest today already has an upgrade, so look for an upgrade (more foils, longer service) in each consultation.",
         "Before they leave, book their next visit with the full service they need, not just a quick fix.",
-        `Today is on the books for ${money(o.forecast)}. Every add-on moves you closer to pace.`,
+        `Today is on the books for ${money(o.forecast)}. Every upgrade moves you closer to pace.`,
       ],
       guests: open.length ? open : guests,
     };

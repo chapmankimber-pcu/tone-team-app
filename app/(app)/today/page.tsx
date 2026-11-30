@@ -1,6 +1,6 @@
 import Header from "@/components/Header";
-import { getMe, supabaseServer } from "@/lib/supabase/server";
-import { appointmentsCached, clientName, type Appointment } from "@/lib/phorest";
+import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
+import { appointmentsCached, clientName, listServices, type Appointment } from "@/lib/phorest";
 import { todayISO } from "@/lib/dates";
 import { pickFocus } from "@/lib/focus";
 
@@ -150,10 +150,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
 
   // Month so far (from the nightly sync) against this month's goals.
   const monthStart = day.slice(0, 8) + "01";
-  const [{ data: sales }, { data: goals }, { data: ret }] = await Promise.all([
+  const [{ data: sales }, { data: goals }, { data: ret }, upgrades, { data: satRow }] = await Promise.all([
     sb.from("daily_sales").select("service_net, product_net").eq("staff_id", me.id).gte("day", monthStart).lte("day", day),
     sb.from("goals").select("metric, target, starts_on, ends_on").eq("staff_id", me.id).lte("starts_on", day).gte("ends_on", day).in("metric", ["service", "product"]),
     sb.from("stylist_retention").select("guests, returned").eq("staff_id", me.id).order("as_of", { ascending: false }).limit(1).maybeSingle(),
+    listServices()
+      .then((list) => new Set(list.filter((x) => /upgrade/i.test(x.category)).map((x) => x.name.trim().toLowerCase())))
+      .catch(() => new Set<string>()),
+    supabaseAdmin().from("settings").select("value").eq("key", "open_saturday").maybeSingle(),
   ]);
   const svc = (sales ?? []).reduce((a, r) => a + Number(r.service_net), 0);
   const prod = (sales ?? []).reduce((a, r) => a + Number(r.product_net), 0);
@@ -164,6 +168,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const focus = pickFocus({
     today: day, guests: vs, forecast, period, svc, svcGoal, prod, prodGoal,
     retention: ret && ret.guests >= 5 ? Math.round((100 * ret.returned) / ret.guests) : null,
+    upgrades, satAnchor: /^\d{4}-\d{2}-\d{2}$/.test(satRow?.value ?? "") ? satRow!.value : null,
   });
 
   return (
