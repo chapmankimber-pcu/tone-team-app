@@ -2,6 +2,7 @@ import Header from "@/components/Header";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { appointmentsCached, clientName, type Appointment } from "@/lib/phorest";
 import { todayISO } from "@/lib/dates";
+import { pickFocus } from "@/lib/focus";
 
 export const dynamic = "force-dynamic";
 
@@ -149,15 +150,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
 
   // Month so far (from the nightly sync) against this month's goals.
   const monthStart = day.slice(0, 8) + "01";
-  const [{ data: sales }, { data: goals }] = await Promise.all([
+  const [{ data: sales }, { data: goals }, { data: ret }] = await Promise.all([
     sb.from("daily_sales").select("service_net, product_net").eq("staff_id", me.id).gte("day", monthStart).lte("day", day),
-    sb.from("goals").select("metric, target").eq("staff_id", me.id).lte("starts_on", day).gte("ends_on", day).in("metric", ["service", "product"]),
+    sb.from("goals").select("metric, target, starts_on, ends_on").eq("staff_id", me.id).lte("starts_on", day).gte("ends_on", day).in("metric", ["service", "product"]),
+    sb.from("stylist_retention").select("guests, returned").eq("staff_id", me.id).order("as_of", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const svc = (sales ?? []).reduce((a, r) => a + Number(r.service_net), 0);
   const prod = (sales ?? []).reduce((a, r) => a + Number(r.product_net), 0);
   const goal = (m: string) => Number(goals?.find((g) => g.metric === m)?.target ?? 0);
   const svcGoal = goal("service"), prodGoal = goal("product");
   const left = Math.max(0, svcGoal - svc - forecast);
+  const period = goals?.[0] ? { starts_on: goals[0].starts_on as string, ends_on: goals[0].ends_on as string } : null;
+  const focus = pickFocus({
+    today: day, guests: vs, forecast, period, svc, svcGoal, prod, prodGoal,
+    retention: ret && ret.guests >= 5 ? Math.round((100 * ret.returned) / ret.guests) : null,
+  });
 
   return (
     <>
@@ -173,13 +180,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           <div className="st"><small>Retail this month</small><b>{money(prod)}{prodGoal ? <span> of {money(prodGoal)}</span> : null}</b><em>as of last night&apos;s sync</em></div>
           <div className="st"><small>To rebook {day === today ? "today" : "this day"}</small><b>{notRebooked.length}</b><em>of {vs.length} guests</em></div>
         </div>
-        {notRebooked.length > 0 && (
+        {focus.key !== "none" || vs.length ? (
           <div className="focus">
-            <div><span className="fk">Focus:</span> <b>rebooking</b></div>
-            <p>{notRebooked.length === 1 ? "1 guest doesn't" : `${notRebooked.length} guests don't`} have their next visit booked with you yet.</p>
-            <div>{notRebooked.map((v) => <span className="chip" key={v.clientId}>{v.name} · {clock(v.start)}</span>)}</div>
+            <div><span className="fk">{day === today ? "Today's focus:" : "Focus:"}</span> <b>{focus.title}</b></div>
+            <p>{focus.why}</p>
+            {focus.plan.length > 0 && <ol className="plan">{focus.plan.map((x) => <li key={x}>{x}</li>)}</ol>}
+            {focus.guests.length > 0 && <div>{focus.guests.map((v) => <span className="chip" key={v.clientId}>{v.name} · {clock(v.start)}</span>)}</div>}
           </div>
-        )}
+        ) : null}
         <div className="label">Your guests</div>
         <div className="card">
           {vs.length ? vs.map((v) => <Appt key={v.clientId} v={v} />) : <p style={{ margin: 0 }}>No guests booked {day === today ? "today" : "this day"}.</p>}

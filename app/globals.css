@@ -253,3 +253,5 @@ a.li { color: var(--ink); text-decoration: none; }
 .tos-row label { font-size: 12px; color: var(--soft); margin: 0; }
 .tos-row input, .tos-row select { padding: 9px 6px; font-size: 15px; margin-top: 2px; }
 input[type=date] { -webkit-appearance: none; appearance: none; min-height: 44px; }
+.focus .plan { margin: 0 0 10px; padding-left: 20px; font-size: 15px; }
+.focus .plan li { margin-bottom: 4px; }
