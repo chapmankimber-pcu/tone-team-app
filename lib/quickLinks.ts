@@ -7,7 +7,7 @@ export const QUICK = [
   { slug: "shopping", home: true, label: "Shopping list", icon: "cart" },
   { slug: "extensions", home: true, label: "Extensions order", icon: "hair", jotform: "241137950156051" },
   { slug: "one-on-one", label: "Request a 1:1", icon: "chat" },
-  { slug: "duties", home: true, label: "Opening & closing", icon: "list" },
+  { slug: "duties", home: true, label: "Salon responsibilities", icon: "list" },
   { slug: "needs-fixed", label: "Needs fixed", icon: "wrench" },
   { slug: "huddles", label: "Huddles", icon: "play" },
   { slug: "handbook", label: "Handbook", icon: "book" },

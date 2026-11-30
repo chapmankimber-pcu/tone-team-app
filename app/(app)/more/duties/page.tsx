@@ -4,7 +4,7 @@ import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp, todayISO } from "@/lib/dates";
 
-const TABS = { opening: "Opening", closing: "Closing", last_out: "Last out" } as const;
+const TABS = { opening: "Opening", closing: "Closing", last_out: "Last out", laundry: "Laundry" } as const;
 type Kind = keyof typeof TABS;
 
 async function toggle(fd: FormData) {
@@ -64,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const count = (tasks ?? []).filter((t) => done.has(t.id)).length;
   return (
     <>
-      <Header title="Opening & closing" sub={`Today · ${count} of ${(tasks ?? []).length} ${TABS[tab].toLowerCase()} tasks done`} />
+      <Header title="Salon responsibilities" sub={`Today · ${count} of ${(tasks ?? []).length} ${TABS[tab].toLowerCase()} tasks done`} />
       <main>
         <Back />
         <nav className="seg">{(Object.keys(TABS) as Kind[]).map((k) => <a key={k} className="segbtn" href={`/more/duties?t=${k}`} aria-pressed={k === tab}>{TABS[k]}</a>)}</nav>
