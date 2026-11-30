@@ -1,6 +1,10 @@
 import Header from "@/components/Header";
 import { getMe, supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
-import { addGoal, deleteGoal, setCoaching, setTarget, updateProgress } from "./actions";
+import { addGoal, calcKpis, deleteGoal, setCoaching, setTarget, updateProgress } from "./actions";
+import Scorecard from "@/components/Scorecard";
+import type { KpiRow } from "@/lib/kpiView";
+
+export const maxDuration = 300; // "Calculate" waits for Phorest
 
 const NEEDED = 60; // % retention needed for a price increase (Kimber 2026-11-27)
 const STYLES = ["Cheer me on", "Just the numbers", "Push me"] as const;
@@ -71,12 +75,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const t = today();
   const sb = await supabaseServer();
 
-  const [{ data: goalRows }, { data: team }, { data: coach }, { data: latest }] = await Promise.all([
+  const [{ data: goalRows }, { data: team }, { data: coach }, { data: latest }, { data: kpiRows }, { data: kpiRun }] = await Promise.all([
     sb.from("goals").select("id, staff_id, metric, title, target, progress, unit, starts_on, ends_on, completed_at").order("starts_on"),
     sb.from("staff").select("id, first_name, role").eq("active", true).order("first_name"),
     sb.from("coaching_style").select("style").eq("staff_id", me.id).maybeSingle(),
     sb.from("stylist_retention").select("as_of").order("as_of", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("monthly_kpis").select("*").order("month"),
+    isManager ? sb.from("sync_runs").select("step, ok, finished_at, detail").like("step", "kpis%").order("id", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const kpis = (kpiRows ?? []) as KpiRow[];
+  const kpiWho = isManager && sp.who ? sp.who : me.id;
   const goals = (goalRows ?? []).map((g) => ({ ...g, target: Number(g.target), progress: Number(g.progress ?? 0) })) as Goal[];
   const name = new Map((team ?? []).map((s) => [s.id as string, s.first_name as string]));
   const { data: ret } = latest
@@ -153,6 +161,33 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               {mySales.length ? mySales.map((g) => <GoalCard key={g.id} g={g} />) : <p style={{ margin: 0 }}>No sales goals set for you yet.</p>}
               {mySales.length > 0 && nudge(style, behind) && <p style={{ margin: "8px 0 0" }}><b>{nudge(style, behind)}</b></p>}
             </div>
+          </>
+        )}
+
+        {/* Monthly KPI scorecard (Kimber 2026-11-30) */}
+        {me.role !== "support" && (
+          <>
+            <div className="label">{isManager ? "Monthly scorecard" : "My monthly scorecard"}</div>
+            {isManager && (
+              <form method="get" style={{ marginBottom: 8 }}>
+                <select name="who" defaultValue={kpiWho} aria-label="Whose scorecard">
+                  {(team ?? []).filter((s) => s.role !== "support").map((s) => <option key={s.id} value={s.id}>{s.first_name}</option>)}
+                </select>
+                <button className="minibtn">Show</button>
+              </form>
+            )}
+            <Scorecard rows={kpis.filter((r) => r.staff_id === kpiWho)} style={kpiWho === me.id ? style : "Cheer me on"} />
+            {isManager && (
+              <details className="card" style={{ marginTop: 10 }}>
+                <summary><b>Calculate a month from Phorest</b></summary>
+                <p className="note">This runs by itself at about 6 AM on the 1st for the month before. Use this to fill in earlier months or redo one. It takes 1 to 4 minutes, so keep this screen open.</p>
+                <form action={calcKpis}>
+                  <input type="month" name="month" required defaultValue={(() => { const [y, m] = t.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; })()} />
+                  <button className="btn">Calculate</button>
+                </form>
+                {kpiRun && <p className="note">Last run ({kpiRun.step.replace("kpis ", "")}): {kpiRun.ok ? "worked" : kpiRun.ok === false ? `stopped: ${kpiRun.detail}` : "still running or timed out"}.</p>}
+              </details>
+            )}
           </>
         )}
 

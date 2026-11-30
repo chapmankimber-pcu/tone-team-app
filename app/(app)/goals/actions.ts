@@ -60,3 +60,13 @@ export async function deleteGoal(fd: FormData) {
   await sb.from("goals").delete().eq("id", String(fd.get("id")));
   revalidatePath("/goals");
 }
+
+/** Manager: (re)calculate one month's KPI scorecard from Phorest. Takes 1 to 4 minutes. */
+export async function calcKpis(fd: FormData) {
+  const me = await getMe();
+  const month = String(fd.get("month") ?? "");
+  if (me?.role !== "manager" || !/^\d{4}-\d{2}$/.test(month)) return;
+  const { runKpis } = await import("@/lib/kpis");
+  await runKpis(month);
+  revalidatePath("/goals");
+}

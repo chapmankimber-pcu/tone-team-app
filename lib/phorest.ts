@@ -63,6 +63,7 @@ export type Appointment = {
   state: string; // BOOKED / CHECKED_IN / PAID
   activationState?: string; // ACTIVE / CANCELED
   deleted?: boolean;
+  createdAt?: string; // ISO time the booking was made
 };
 
 /** Appointments between two dates (Phorest allows at most ~1 month per call). */
@@ -251,3 +252,54 @@ export function retentionByStylist(appts: Appointment[], windowStart: string, wi
   }
   return out;
 }
+
+// ---------- Monthly KPI helpers ----------
+
+/** Phorest "first visit" date for a guest (YYYY-MM-DD), or null. Read only, nothing stored but the date check. */
+export async function clientFirstVisit(clientId: string): Promise<string | null | "error"> {
+  try {
+    const res = await fetch(`${BASE}/business/${BUSINESS_ID}/client/${clientId}`, { headers: headers(), cache: "no-store" });
+    if (!res.ok) return "error";
+    const c = (await res.json()) as { firstVisit?: string | null };
+    return c.firstVisit ? String(c.firstVisit).slice(0, 10) : null;
+  } catch {
+    return "error";
+  }
+}
+
+type LocalTimeJson = string | { hourOfDay?: number; minuteOfHour?: number; millisOfDay?: number } | null | undefined;
+const ltMins = (t: LocalTimeJson): number | null => {
+  if (!t) return null;
+  if (typeof t === "string") { const m = t.match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+  if (typeof t.millisOfDay === "number") return Math.round(t.millisOfDay / 60000);
+  if (typeof t.hourOfDay === "number") return t.hourOfDay * 60 + (t.minuteOfHour ?? 0);
+  return null;
+};
+
+/** Scheduled working minutes per Phorest staff id from the work timetable (WORKING slots minus time off). */
+export async function scheduledMinutes(from: string, to: string): Promise<{ minutes: Map<string, number>; sample: string }> {
+  type Slot = { type?: string; date?: string; startTime?: LocalTimeJson; endTime?: LocalTimeJson; timeOffStartTime?: LocalTimeJson; timeOffEndTime?: LocalTimeJson };
+  type Table = { staffId: string; timeSlots?: Slot[] };
+  const minutes = new Map<string, number>();
+  let sample = "none";
+  for (let page = 0; ; page++) {
+    const r = await phorest<{ _embedded?: Record<string, Table[]>; page?: { totalPages: number } }>(
+      `/staff/worktimetable?from_date=${from}&to_date=${to}&size=100&page=${page}`,
+    );
+    const tables = Object.values(r._embedded ?? {})[0] ?? [];
+    for (const t of tables) {
+      for (const s of t.timeSlots ?? []) {
+        if (sample === "none" && s.type === "WORKING") sample = `start=${JSON.stringify(s.startTime)}`.slice(0, 80);
+        if (s.type !== "WORKING") continue;
+        const a = ltMins(s.startTime), b = ltMins(s.endTime);
+        if (a === null || b === null || b <= a) continue;
+        const oa = ltMins(s.timeOffStartTime), ob = ltMins(s.timeOffEndTime);
+        const off = oa !== null && ob !== null && ob > oa ? Math.min(b, ob) - Math.max(a, oa) : 0;
+        minutes.set(t.staffId, (minutes.get(t.staffId) ?? 0) + (b - a) - Math.max(0, off));
+      }
+    }
+    if (!r.page || page + 1 >= r.page.totalPages) break;
+  }
+  return { minutes, sample };
+}
+

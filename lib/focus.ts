@@ -1,3 +1,5 @@
+import { isUpgrade } from "@/lib/upgrades";
+
 // Today's focus: each stylist gets the ONE area where they are furthest behind, with a plan
 // built from their actual guests today (Kimber 2026-11-29: not "rebooking" for everyone).
 //
@@ -8,7 +10,7 @@
 
 export type FocusGuest = { clientId: string; name: string; start: number; services: string[]; rebooked: boolean };
 export type Focus = {
-  key: "service" | "retail" | "retention" | "rebook" | "none";
+  key: "service" | "retail" | "retention" | "rebook" | "prebook" | "upgrade" | "newguests" | "utilization" | "none";
   title: string;
   why: string;
   plan: string[];
@@ -16,9 +18,6 @@ export type Focus = {
 };
 
 const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
-// Kimber's Upgrades list (2026-11-30): Gloss refresh, Standard / Tailored / Demineralizing treatment,
-// Beautiful & Tailored, Express Scalp Facial, any waxing service. Used alongside Phorest's Upgrades category.
-const ADDON = /gloss refresh|standard treatment|tailored treatment|demineraliz|beautiful\s*(&|and)\s*tailored|scalp facial|wax/i;
 
 // Tone is open Tuesday to Friday plus every other Saturday (Kimber 2026-11-30).
 // `satAnchor` is any one open Saturday (YYYY-MM-DD); Saturdays an even number of weeks from it are open.
@@ -50,6 +49,8 @@ export function pickFocus(o: {
   retention: number | null; // 0-100, last nightly check
   upgrades?: Set<string>; // service names in Phorest's Upgrades category
   satAnchor?: string | null;
+  // Last month's biggest scorecard miss (Kimber's targets), e.g. { key: "pre", value: 52, target: 70 }.
+  lastMonth?: { key: string; label: string; value: number; target: number } | null;
 }): Focus {
   const { today, guests, period } = o;
   const notRebooked = guests.filter((g) => !g.rebooked);
@@ -73,6 +74,9 @@ export function pickFocus(o: {
     }
   }
   if (o.retention !== null && o.retention < 60) scores.push({ key: "retention", gap: (60 - o.retention) / 60 });
+  const LM: Record<string, Focus["key"]> = { pre: "prebook", upg: "upgrade", new: "newguests", util: "utilization" };
+  const lm = o.lastMonth && LM[o.lastMonth.key] ? o.lastMonth : null;
+  if (lm) scores.push({ key: LM[lm.key], gap: (lm.target - lm.value) / lm.target });
 
   const top = scores.filter((s) => s.gap > 0.02).sort((a, b) => b.gap - a.gap)[0];
 
@@ -90,7 +94,7 @@ export function pickFocus(o: {
   }
   if (top?.key === "service") {
     // Add-ons = Phorest's Upgrades category, plus Kimber's named list in case a name differs (2026-11-30).
-    const isAddon = (s: string) => !!o.upgrades?.has(s.trim().toLowerCase()) || ADDON.test(s);
+    const isAddon = (s: string) => isUpgrade(s, o.upgrades);
     const open = guests.filter((g) => !g.services.some(isAddon));
     return {
       key: "service", title: "service sales",
@@ -103,6 +107,55 @@ export function pickFocus(o: {
         `Today is on the books for ${money(o.forecast)}. Every upgrade moves you closer to pace.`,
       ],
       guests: open.length ? open : guests,
+    };
+  }
+  const LMNAME: Record<string, string> = { pre: "prebook rate", upg: "upgrade rate", util: "utilization" };
+  const last = !lm ? "" : lm.key === "new"
+    ? `Last month you had ${Math.round(lm.value)} new guest${Math.round(lm.value) === 1 ? "" : "s"}. The goal is ${lm.target}.`
+    : `Last month your ${LMNAME[lm.key]} was ${Math.round(lm.value)}%. The goal is ${lm.target}%.`;
+  if (top?.key === "prebook") {
+    return {
+      key: "prebook", title: "prebooking", why: last,
+      plan: [
+        "Book every guest's next visit at the chair, before checkout. Don't wait for the front desk.",
+        "Say why the timing matters: \"Your color will look best if we see you in 6 weeks.\"",
+        notRebooked.length ? `${notRebooked.length === 1 ? "1 guest today doesn't" : `${notRebooked.length} guests today don't`} have a next visit yet.` : "Everyone today already has a next visit. Keep that streak going.",
+      ],
+      guests: notRebooked.length ? notRebooked : guests,
+    };
+  }
+  if (top?.key === "upgrade") {
+    const open = guests.filter((g) => !g.services.some((s) => isUpgrade(s, o.upgrades)));
+    return {
+      key: "upgrade", title: "upgrades", why: last,
+      plan: [
+        open.length ? `Recommend one upgrade in the consultation for the ${open.length} guest${open.length === 1 ? "" : "s"} below without one: gloss refresh, a treatment or a scalp facial.` : "Every guest today already has an upgrade booked. Great!",
+        "Name the result, not the product: shine, softness, healthier scalp.",
+        "Half of all visits with an upgrade is the goal.",
+      ],
+      guests: open.length ? open : guests,
+    };
+  }
+  if (top?.key === "newguests") {
+    return {
+      key: "newguests", title: "new guests", why: last,
+      plan: [
+        "Ask every happy guest today: \"Who do you know who'd love this?\" and hand them your card.",
+        "Post one before and after from today (Social media > Share my work).",
+        "The goal is 10 new guests a month until you're 70% booked.",
+      ],
+      guests,
+    };
+  }
+  if (top?.key === "utilization") {
+    return {
+      key: "utilization", title: "filling your book", why: last,
+      plan: [
+        "Prebook every guest today before they leave.",
+        "Post your open spots this week in your stories.",
+        "Ask guests who'd like a text if an earlier spot opens up.",
+      ],
+      guests: notRebooked.length ? notRebooked : guests,
     };
   }
   if (top?.key === "retention") {
