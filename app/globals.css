@@ -243,3 +243,13 @@ a.li { color: var(--ink); text-decoration: none; }
 .hb-body th, .hb-body td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
 .hb-body th { font-weight: 600; color: var(--taupe); }
 .hb-org svg { width: 100%; height: auto; display: block; }
+.hb-pdf { padding: 0; display: flex; flex-direction: column; height: calc(100dvh - 76px - env(safe-area-inset-bottom, 0px)); }
+.hb-pdf-bar { display: flex; justify-content: space-between; align-items: center; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px; background: var(--card); border-bottom: 1px solid var(--line); }
+.hb-pdf-bar a { margin: 0 !important; }
+.hb-pdf-bar .minibtn { margin: 0; }
+.hb-pdf iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+.tos { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.tos-row { display: grid; grid-template-columns: 1.4fr 1.2fr .8fr; gap: 6px; margin-top: 4px; }
+.tos-row label { font-size: 12px; color: var(--soft); margin: 0; }
+.tos-row input, .tos-row select { padding: 9px 6px; font-size: 15px; margin-top: 2px; }
+input[type=date] { -webkit-appearance: none; appearance: none; min-height: 44px; }

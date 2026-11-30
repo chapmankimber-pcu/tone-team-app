@@ -28,10 +28,18 @@ async function signInAs(staffId: string): Promise<boolean> {
   const admin = supabaseAdmin();
   const { data: p } = await admin.from("staff").select("email").eq("id", staffId).eq("active", true).maybeSingle();
   if (!p?.email) return false;
-  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: p.email });
+  let { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: p.email });
   if (error || !data.properties?.hashed_token) return false;
+  // A teammate who has never signed in has an unconfirmed account, and its one-time link
+  // won't sign in (seen 2026-11-29 with Lauren). Confirm the account, then make a fresh link.
+  if (data.user && !data.user.email_confirmed_at) {
+    await admin.auth.admin.updateUserById(data.user.id, { email_confirm: true });
+    ({ data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: p.email }));
+    if (error || !data.properties?.hashed_token) return false;
+  }
   const sb = await supabaseServer();
-  const { data: v, error: e2 } = await sb.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
+  let { data: v, error: e2 } = await sb.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
+  if (e2 || !v.user?.email) ({ data: v, error: e2 } = await sb.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "email" }));
   if (e2 || !v.user?.email) return false;
   return linkStaff(v.user.id, v.user.email);
 }

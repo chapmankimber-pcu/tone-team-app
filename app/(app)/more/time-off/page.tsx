@@ -156,14 +156,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <details className="card" style={{ marginTop: 16 }}>
               <summary style={{ cursor: "pointer" }}><b>Hire dates, full-time and days per week</b> <small className="note">(paid vacation is figured from these)</small></summary>
               {(team ?? []).filter((p) => p.first_name !== "Test").map((p) => (
-                <form action={saveStaff} key={p.id} className="row2" style={{ alignItems: "end", marginTop: 10 }}>
+                <form action={saveStaff} key={p.id} className="tos" >
                   <input type="hidden" name="id" value={p.id} />
-                  <div><label style={{ marginTop: 0 }}>{p.first_name} {p.last_name}</label><input type="date" name="start" defaultValue={p.start_date ?? ""} /></div>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <select name="ft" defaultValue={p.full_time ? "1" : "0"}><option value="1">Full-time</option><option value="0">Part-time</option></select>
-                    <input name="dpw" type="number" min={1} max={7} defaultValue={p.days_per_week ?? ""} placeholder="days/wk" style={{ width: 70 }} />
-                    <button className="minibtn dark">Save</button>
+                  <b>{p.first_name} {p.last_name}</b>
+                  <div className="tos-row">
+                    <label>Hired<input type="date" name="start" defaultValue={p.start_date ?? ""} /></label>
+                    <label>Status<select name="ft" defaultValue={p.full_time ? "1" : "0"}><option value="1">Full-time</option><option value="0">Part-time</option></select></label>
+                    <label>Days/wk<input name="dpw" type="number" inputMode="numeric" min={1} max={7} defaultValue={p.days_per_week ?? ""} /></label>
                   </div>
+                  <button className="minibtn dark">Save {p.first_name}</button>
                 </form>
               ))}
             </details>
