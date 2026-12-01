@@ -27,7 +27,13 @@ async function verifyCode(form: FormData) {
   const back = `/login?sent=1&email=${encodeURIComponent(email)}`;
   if (!email || token.length < 6) redirect(`${back}&e=code`);
   const sb = await supabaseServer();
-  const { data, error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  // First-time sign-ins get Supabase's "confirm signup" email, whose code can need a different type.
+  // Try the usual type first, then the others, before saying the code didn't work (launch day 2026-12-01).
+  let { data, error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  for (const type of ["signup", "magiclink"] as const) {
+    if (!error && data.user) break;
+    ({ data, error } = await sb.auth.verifyOtp({ email, token, type }));
+  }
   if (error || !data.user?.email) redirect(`${back}&e=${error && /expired/i.test(error.message) ? "expired" : "code"}`);
   if (!(await linkStaff(data.user.id, data.user.email))) {
     await sb.auth.signOut();
@@ -44,7 +50,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <h1>Welcome to Tone</h1>
       {sp.sent ? (
         <form action={verifyCode} className="card">
-          <p style={{ marginTop: 0 }}>We emailed you a sign-in code. Type it here.</p>
+          <p style={{ marginTop: 0 }}>We emailed you a sign-in code. Type it here. <b>Don&apos;t tap any link in the email</b>, because that uses up the code.</p>
           <input type="hidden" name="email" value={sp.email ?? ""} />
           <label htmlFor="code">Code from the email</label>
           <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" required />
