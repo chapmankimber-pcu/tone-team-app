@@ -4,7 +4,7 @@ import "server-only";
 // appointments, sales export, guest first-visit dates and the work schedule.
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { clientFirstVisit, listAppointments, retentionByStylist, listServices, salesTotals, scheduledMinutes, type Appointment } from "@/lib/phorest";
-import { COLOR_CATEGORY, isUpgrade } from "@/lib/upgrades";
+import { COLOR_CATEGORY, isColor, isUpgrade } from "@/lib/upgrades";
 import { TZ } from "@/lib/dates";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10);
@@ -74,7 +74,7 @@ export async function computeMonth(month: string) {
   for (const v of visits.values()) {
     const r = row(v.staffId);
     r.visits++;
-    if (v.services.some((s) => COLOR_CATEGORY.test(catOf.get(s.trim().toLowerCase()) ?? ""))) r.color_guests++;
+    if (v.services.some((s) => isColor(s, catOf.get(s.trim().toLowerCase())))) r.color_guests++;
     if (v.services.some((s) => isUpgrade(s, upgradeSet))) r.treatment_visits++;
     // Prebooked: a later visit with the same stylist that was booked on or before this visit day.
     if (future.some((f) => f.staffId === v.staffId && f.clientId === v.clientId && f.appointmentDate > v.day && (!f.createdAt || localDay(f.createdAt) <= v.day))) r.prebooked++;
@@ -125,7 +125,9 @@ export async function computeMonth(month: string) {
   // Checks (counts only, no guest data) so the numbers can be trusted.
   return { month, stylists: out.length, visits: visits.size, guests: ids.length, withFirstVisit, lookupErrors,
     scheduled: sched.minutes.size, scheduleSample: sched.sample, upgradeServices: upgradeSet.size,
-    colorCategories: [...new Set(services.map((s) => s.category).filter((c) => COLOR_CATEGORY.test(c)))].join("/") };
+    colorCategories: [...new Set(services.map((s) => s.category).filter((c) => COLOR_CATEGORY.test(c)))].join("/"),
+    allCategories: [...new Set(services.map((s) => s.category))].join("/"),
+    colorServices: services.filter((s) => isColor(s.name, s.category)).length };
 }
 
 /** Logs the run in sync_runs (step "kpis") so managers can see what happened. */
