@@ -319,7 +319,7 @@ Not logging formulas, not tracking product use, or not following product policie
 
 ### 9.1 Paid vacation
 
-Full-time employees, including Salon Support, earn paid vacation based on years at Tone. Your allowance steps up on your hire anniversary. In a year with no step up, you keep your last allowance. Paid vacation days are part of your yearly days off allowance (9.2), not added on top of it. The app shows what you have used and what is left.
+Full-time employees, including Salon Support, earn paid vacation based on years at Tone. Your allowance steps up on your hire anniversary. In a year with no step up, you keep your last allowance. Paid vacation is separate from your unpaid days off allowance (9.2) and does not count against it. The app shows what you have used and what is left.
 
 | Years at Tone | Paid vacation per year |
 | --- | --- |
@@ -330,15 +330,15 @@ Full-time employees, including Salon Support, earn paid vacation based on years 
 
 Vacation pay is based on your average sales from the previous year, paid at your current commission rate. Unused vacation does not carry over to the next year.
 
-### 9.2 Days off allowance
+### 9.2 Unpaid days off allowance
 
-Everyone has a yearly days off allowance based on years at Tone. Your tier steps up on your hire anniversary, only days the salon is open count against it, and it resets every January 1. Class and education days do not count against it. Whether a day off is paid depends on your employment status: for full-time employees, paid vacation (9.1) comes out of this allowance and other days are unpaid. For part-time employees, days off are unpaid.
+Everyone has a yearly allowance of unpaid days off based on years at Tone. Your tier steps up on your hire anniversary, only days the salon is open count against it, and it resets every January 1. Class and education days do not count against it. Days off from this allowance are unpaid. Full-time paid vacation (9.1) is separate and does not count against it. Your days off are flexible as long as you are meeting your service, retail and guest count goals. The app tracks what you have used and what is left.
 
-| Years at Tone | Days off per year |
+| Years at Tone | Unpaid days off per year |
 | --- | --- |
 | Under 3 years | 14 days |
 | 3 to 5 years | 21 days |
-| 6 years or more | Unlimited, as long as you meet your Growth Tracker KPIs and success metrics (prebooking, retention and utilization) |
+| 6 years or more | 31 days |
 
 You can earn any day off back by working a make-up shift, whether or not you have days left. **Once you are past your allowance, every day off must be made up.** Enter your make-up shift on the time off form in the app. Each make-up shift you work earns one day back. Salon Support moves any guests booked on your day off.
 
@@ -394,7 +394,7 @@ Tone provides the benefits the law requires, plus the extras below for full-time
 - Retail commission (10.4)
 - 50% reimbursement of approved continuing education (10.3)
 - Yearly retirement investment education and resources
-- A yearly days off allowance that includes paid vacation, and up to 12 weeks of medical or family leave (section 9)
+- Paid vacation for full-time employees, a yearly allowance of unpaid days off, and up to 12 weeks of medical or family leave (section 9)
 
 ### 10.3 Education reimbursement
 
