@@ -60,11 +60,11 @@ type Todo = { id: string; title: string; link: string | null; kind: "check" | "a
 type Done = { todo_id: string; staff_id: string; answer: string | null; staff: unknown };
 
 /** Home card: this week's to-dos. Everyone checks theirs off; managers add items and see who's done. */
-export default async function WeekTodos({ meId, isManager }: { meId: string; isManager: boolean }) {
+export default async function WeekTodos({ meId, isManager, extra }: { meId: string; isManager: boolean; extra?: React.ReactNode }) {
   const sb = await supabaseServer();
   const week = mondayOf(todayISO());
   const { data: todos } = await sb.from("week_todos").select("id, title, link, kind").eq("week_of", week).order("sort");
-  if (!todos?.length && !isManager) return null;
+  if (!todos?.length && !isManager && !extra) return null;
   const ids = (todos ?? []).map((t) => t.id);
   const [{ data: doneRows }, { count: teamSize }] = await Promise.all([
     ids.length ? sb.from("week_todo_done").select("todo_id, staff_id, answer, staff:staff_id(first_name)").in("todo_id", ids) : Promise.resolve({ data: [] as Done[] }),
@@ -116,7 +116,8 @@ export default async function WeekTodos({ meId, isManager }: { meId: string; isM
             </div>
           );
         })}
-        {!todos?.length && <p style={{ margin: 0 }}>No to-dos this week yet.</p>}
+        {extra}
+        {!todos?.length && !extra && <p style={{ margin: 0 }}>No to-dos this week yet.</p>}
         {isManager && (
           <details style={{ marginTop: 10 }}>
             <summary><b>+ Add a to-do for this week</b></summary>

@@ -37,35 +37,31 @@ export default async function TrainTopics({ meId, isManager }: { meId: string; i
   if (!open && !rows.length) return null;
   const mine = rows.filter((r) => r.staff_id === meId);
   const name = (r: Row) => (r.staff as { first_name: string } | null)?.first_name ?? "";
+  const list = isManager ? rows : mine;
+  // One row inside "This week's to-dos" (Kimber 2026-11-30: keep Home short).
   return (
-    <>
-      <div className="label">Train the Team · Feb 8</div>
-      <div className="card ann">
-        {open ? (
-          <>
-            <b>What should we train on?</b>
-            <p style={{ margin: "6px 0 0" }}>Send your topic ideas by <b>Wed, Dec 23</b>. Add as many as you like.</p>
+    <div className={`li ${mine.length ? "off" : ""}`} style={{ alignItems: "flex-start" }}>
+      <span className="minibtn" style={{ margin: 0, display: "inline-block" }} aria-hidden="true">{mine.length ? "✓" : "○"}</span>
+      <span className="tx" style={{ flex: 1 }}>
+        <b>Send topic ideas for Train the Team (Feb 8)</b>
+        <small>{open ? "Due Wed, Dec 23. Add as many as you like." : "Closed Dec 23. Only managers see this now."}{mine.length ? ` You've sent ${mine.length}.` : ""}</small>
+        <details style={{ marginTop: 4 }}>
+          <summary className="note" style={{ margin: 0 }}>{open ? "Add a topic" : "See ideas"}{isManager ? ` · ${rows.length} from the team` : ""}</summary>
+          {open && (
             <form action={add}>
-              <label htmlFor="tt">Topic</label>
-              <input id="tt" name="topic" required maxLength={200} placeholder="e.g. Faster blowouts, consultation scripts" />
-              <label htmlFor="tn">Anything else? (optional)</label>
-              <textarea id="tn" name="notes" rows={2} maxLength={1000} />
-              <button className="btn">Send topic</button>
+              <input name="topic" required maxLength={200} placeholder="Topic, e.g. Faster blowouts" aria-label="Topic" />
+              <textarea name="notes" rows={2} maxLength={1000} placeholder="Anything else? (optional)" aria-label="Notes" style={{ marginTop: 6 }} />
+              <button className="minibtn dark">Send topic</button>
             </form>
-          </>
-        ) : <p style={{ margin: 0 }}><b>Topic ideas closed Dec 23.</b> Only managers see this list now.</p>}
-        {(isManager ? rows : mine).length > 0 && (
-          <>
-            <p className="label" style={{ marginBottom: 4 }}>{isManager ? `Everyone's ideas (${rows.length})` : "Your ideas"}</p>
-            {(isManager ? rows : mine).map((r) => (
-              <div className="item" key={r.id}>
-                <span>{r.topic}{r.notes && <><br /><small className="note">{r.notes}</small></>}</span>
-                <span className="m">{isManager && name(r)}<form action={remove}><input type="hidden" name="id" value={r.id} /><button className="linkbtn">Remove</button></form></span>
-              </div>
-            ))}
-          </>
-        )}
-      </div>
-    </>
+          )}
+          {list.map((r) => (
+            <div className="item" key={r.id}>
+              <span>{r.topic}{r.notes && <><br /><small className="note">{r.notes}</small></>}</span>
+              <span className="m">{isManager && name(r)}<form action={remove}><input type="hidden" name="id" value={r.id} /><button className="linkbtn">Remove</button></form></span>
+            </div>
+          ))}
+        </details>
+      </span>
+    </div>
   );
 }
