@@ -10,8 +10,8 @@ import TimeOffType from "@/components/TimeOffType";
 
 // Handbook 2027, section 9. Old requests may still use older names ("Vacation", "Personal", ...).
 const KINDS = ["Paid vacation", "Unpaid day", "Sick (same day)", "Bereavement", "Education or class", "Other"];
-/** Bereavement never counts against days off. Everything else does (Kimber 2026-12-01). */
-const counts = (kind: string) => kind !== "Bereavement";
+/** Bereavement and class days never count against days off. Everything else does (Kimber 2026-12-01). */
+const counts = (kind: string) => kind !== "Bereavement" && kind !== "Education or class";
 /**
  * Days off per year (Kimber 2026-12-01, original rule): under 3 years 14, 3 to 5 years 21,
  * 6+ years unlimited while goals are met. Paid or unpaid depends on full-time/part-time.
@@ -229,7 +229,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </div>
           )) : <p style={{ margin: 0 }}>No requests yet.</p>}
         </div>
-        <p className="note">Days off count the days the salon is open. Bereavement never counts. Salon Support moves any guests booked on your day off.</p>
+        <p className="note">Days off count the days the salon is open. Bereavement and class days never count. Salon Support moves any guests booked on your day off.</p>
       </main>
     </>
   );
