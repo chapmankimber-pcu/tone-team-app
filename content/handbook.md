@@ -332,7 +332,7 @@ Vacation pay is based on your average sales from the previous year, paid at your
 
 ### 9.2 Days off allowance
 
-Everyone has a yearly days off allowance based on years at Tone. Your tier steps up on your hire anniversary, only days the salon is open count against it, and it resets every January 1. Whether a day off is paid depends on your employment status: for full-time employees, paid vacation (9.1) comes out of this allowance and other days are unpaid. For part-time employees, days off are unpaid.
+Everyone has a yearly days off allowance based on years at Tone. Your tier steps up on your hire anniversary, only days the salon is open count against it, and it resets every January 1. Class and education days do not count against it. Whether a day off is paid depends on your employment status: for full-time employees, paid vacation (9.1) comes out of this allowance and other days are unpaid. For part-time employees, days off are unpaid.
 
 | Years at Tone | Days off per year |
 | --- | --- |
