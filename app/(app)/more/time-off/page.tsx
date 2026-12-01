@@ -201,7 +201,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <p style={{ margin: "6px 0 0" }}><b>Paid vacation:</b> {vacDays !== null ? `${Math.max(0, vacDays - vacUsed)} of ${vacDays} paid days left` : `${vacWeeks} week${vacWeeks === 1 ? "" : "s"}`}. Other days off are unpaid.</p>
             ) : <p style={{ margin: "6px 0 0" }}>Paid vacation starts after your first full year. Until then, days off are unpaid.</p>
           ) : <p style={{ margin: "6px 0 0" }}>As a part-time team member, your days off are unpaid.</p>}
-          {over > 0 && <p style={{ margin: "6px 0 0" }}>You&apos;re {over} day{over === 1 ? "" : "s"} past your allowance. Add a make-up shift to a request to earn {over === 1 ? "it" : "them"} back.</p>}
+          {over > 0
+            ? <p style={{ margin: "6px 0 0" }}>You&apos;re {over} day{over === 1 ? "" : "s"} past your allowance. Add a make-up shift to a request to earn {over === 1 ? "it" : "them"} back.</p>
+            : <p style={{ margin: "6px 0 0" }}>Want a day back? Add a make-up shift to any request. Once you work it, that day is earned back.</p>}
         </div>
 
         <div className="label">Ask for time off</div>
@@ -212,7 +214,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <div><label htmlFor="f">First day</label><input id="f" name="first" type="date" min={todayISO()} required /></div>
             <div><label htmlFor="l">Last day</label><input id="l" name="last" type="date" min={todayISO()} /></div>
           </div>
-          <label htmlFor="mk">Make-up shift (only if you&apos;re out of days or want one back)</label>
+          <label htmlFor="mk">Make-up shift (optional: earns this day back)</label>
           <input id="mk" name="makeup" placeholder="e.g. Sat Dec 12, 9 to 3, station 4" />
           <label htmlFor="n">Note (optional)</label>
           <textarea id="n" name="note" rows={2} />

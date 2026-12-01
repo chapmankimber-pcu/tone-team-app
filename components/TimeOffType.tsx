@@ -4,7 +4,7 @@ import { useState } from "react";
 // A short note under the type picker that fits the request (Kimber 2026-12-01: more context, less harsh).
 const HINT: Record<string, string> = {
   "Paid vacation": "Comes out of your days off for the year. Ask at least 8 weeks ahead for a trip or extended leave, or 4 weeks ahead for a single shift.",
-  "Unpaid day": "Comes out of your days off for the year. Ask at least 4 weeks ahead for a single shift, or 8 weeks ahead for more. If you've used all your days, add a make-up shift to earn one back.",
+  "Unpaid day": "Comes out of your days off for the year. Ask at least 4 weeks ahead for a single shift, or 8 weeks ahead for more. You can earn it back anytime with a make-up shift, and you'll need one if you've used all your days.",
   "Sick (same day)": "Let Kimber know as early as you can, ideally 3 hours before your start. Sick days come out of your days off for the year. If you're out of days, make it up on the next open Saturday (or a weekday you don't usually work, if you work Saturdays).",
   "Bereavement": "We're so sorry. Bereavement doesn't count against your days off and needs no notice. Kimber will help plan for your guests.",
   "Education or class": "Class days don't count against your days off. Add the class and dates in the note, and Kimber will help plan around your guests.",
