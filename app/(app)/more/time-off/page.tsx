@@ -101,7 +101,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const me = (await getMe())!;
   const isManager = me.role === "manager";
   const sb = await supabaseServer();
-  const year = todayISO().slice(0, 4);
+  const year = todayISO().slice(0, 4), nextYear = String(Number(year) + 1);
   const [{ data: mine }, { data: all }, { data: owed }, { data: team }, { data: meRow }, { data: yearAll }] = await Promise.all([
     sb.from("time_off_requests").select("id, kind, first_day, last_day, status, guest_help, note, made_up, makeup_shift").eq("staff_id", me.id).order("first_day", { ascending: false }),
     isManager
@@ -115,15 +115,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       : Promise.resolve({ data: null }),
     sb.from("staff").select("start_date, full_time, days_per_week").eq("id", me.id).single(),
     isManager
-      ? sb.from("time_off_requests").select("staff_id, kind, first_day, last_day, status, made_up").gte("first_day", `${year}-01-01`).lte("first_day", `${year}-12-31`)
+      ? sb.from("time_off_requests").select("staff_id, kind, first_day, last_day, status, made_up").gte("first_day", `${year}-01-01`).lte("first_day", `${nextYear}-12-31`)
       : Promise.resolve({ data: null }),
   ]);
-  // Managers: each person's unpaid days off left (approved days come off; pending shown separately).
-  const leftFor = (staffId: string, start: string | null) => {
-    const rs = (yearAll ?? []).filter((r) => r.staff_id === staffId && counts(r.kind) && !r.made_up);
-    const d = (st: string) => rs.filter((r) => r.status === st).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
-    const allowN = allowanceDays(start, todayISO()) ?? 0, usedN = d("approved");
-    return { allowN, usedN, waitN: d("pending"), leftN: allowN - usedN };
+  // Managers: each person's days left per year. Approved days come off; pending shown separately.
+  // Unpaid days and paid vacation are tracked separately (Kimber 2026-12-01).
+  const isVac = (k: string) => k === "Paid vacation" || k === "Vacation";
+  const leftFor = (p: { id: string; start_date: string | null; full_time: boolean | null; days_per_week: number | null }, yr: string) => {
+    const rs = (yearAll ?? []).filter((r) => r.staff_id === p.id && r.first_day.startsWith(yr) && !r.made_up);
+    const d = (st: string, vac: boolean) => rs.filter((r) => r.status === st && (vac ? isVac(r.kind) : counts(r.kind))).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+    const asOf = yr === year ? todayISO() : `${yr}-01-01`;
+    const allowN = allowanceDays(p.start_date, asOf) ?? 0, usedN = d("approved", false);
+    const vacN = p.full_time && p.days_per_week ? vacationWeeks(p.start_date, asOf) * p.days_per_week : null;
+    return { allowN, usedN, waitN: d("pending", false), leftN: allowN - usedN, vacN, vacUsed: d("approved", true), vacWait: d("pending", true), any: rs.length > 0 };
   };
   const staffById = new Map((team ?? []).map((p) => [p.id, p]));
   // Days come off the allowance when approved (Kimber 2026-12-01). Pending shown separately.
@@ -137,6 +141,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const vacWeeks = meRow?.full_time ? vacationWeeks(meRow.start_date, todayISO()) : 0;
   const vacDays = meRow?.days_per_week ? vacWeeks * meRow.days_per_week : null;
   const vacUsed = (mine ?? []).filter((r) => r.status === "approved" && (r.kind === "Paid vacation" || r.kind === "Vacation") && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+  // My requests that fall next year (e.g. booked in December for January on).
+  const mineNext = (mine ?? []).filter((r) => r.first_day.startsWith(nextYear) && !r.made_up && r.status !== "declined");
+  const nd = (vac: boolean, st: string) => mineNext.filter((r) => r.status === st && (vac ? isVac(r.kind) : counts(r.kind))).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+  const nAllow = allowanceDays(meRow?.start_date ?? null, `${nextYear}-01-01`) ?? 0;
+  const nVac = meRow?.full_time && meRow?.days_per_week ? vacationWeeks(meRow.start_date, `${nextYear}-01-01`) * meRow.days_per_week : null;
   const tag = (s: string) => <span className={`tag ${s === "approved" ? "ok" : s === "declined" ? "hot" : "low"}`}>{s[0].toUpperCase() + s.slice(1)}</span>;
 
   return (
@@ -156,7 +165,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <div className="tx">
                     <b>{(r.staff as unknown as { first_name: string })?.first_name} · {r.kind}</b>
                     <small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {counts(r.kind) ? `${offDays(r.first_day, r.last_day)} day(s) off` : "doesn't count"}</small>
-                    {counts(r.kind) && staffById.has(r.staff_id) && (() => { const a = leftFor(r.staff_id, staffById.get(r.staff_id)!.start_date); return <small>{a.leftN >= 0 ? `${a.leftN} of ${a.allowN} unpaid days left before this` : `${-a.leftN} over allowance already`}</small>; })()}
+                    {staffById.has(r.staff_id) && (() => { const a = leftFor(staffById.get(r.staff_id)!, r.first_day.slice(0, 4)); const yr = r.first_day.slice(0, 4);
+                      if (isVac(r.kind)) return a.vacN !== null ? <small>{a.vacN - a.vacUsed} of {a.vacN} paid vacation days left in {yr} before this</small> : null;
+                      if (!counts(r.kind)) return null;
+                      return <small>{a.leftN >= 0 ? `${a.leftN} of ${a.allowN} unpaid days left in ${yr} before this` : `${-a.leftN} over the ${yr} allowance already`}</small>; })()}
                     {shortNotice(r.kind, r.first_day, r.last_day, r.created_at) && <small><span className="tag hot">{shortNotice(r.kind, r.first_day, r.last_day, r.created_at)}</span></small>}
                     {r.makeup_shift && <small>Make-up shift: {r.makeup_shift}</small>}
                     {r.note && <small>“{r.note}”</small>}
@@ -175,17 +187,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <div className="li" key={r.id}><div className="tx"><b>{(r.staff as unknown as { first_name: string })?.first_name}</b><small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {r.kind}</small></div></div>
               )) : <p style={{ margin: 0 }}>No one yet.</p>}
             </div>
-            <div className="label">Unpaid days off left in {year}</div>
+            <div className="label">Days off left</div>
             <div className="card">
-              {(team ?? []).filter((p) => p.first_name !== "Test").map((p) => {
-                const a = leftFor(p.id, p.start_date);
-                return (
-                  <div className="li" key={p.id}><div className="tx"><b>{p.first_name}</b>
-                    <small>{a.leftN >= 0 ? `${a.leftN} of ${a.allowN} left` : `${-a.leftN} over (${a.allowN} allowed)`} · {a.usedN} approved{a.waitN ? ` · ${a.waitN} waiting` : ""}</small>
-                  </div></div>
-                );
-              })}
-              <p className="note" style={{ margin: "6px 0 0" }}>Approved days come off here. Paid vacation, bereavement, class days and made-up days don&apos;t count.</p>
+              {(team ?? []).filter((p) => p.first_name !== "Test").map((p) => (
+                <div className="li" key={p.id}><div className="tx"><b>{p.first_name}</b>
+                  {[year, nextYear].map((yr) => {
+                    const a = leftFor(p, yr);
+                    if (yr === nextYear && !a.any) return null;
+                    return (
+                      <small key={yr}>{yr}: unpaid {a.leftN >= 0 ? `${a.leftN} of ${a.allowN} left` : `${-a.leftN} over (${a.allowN} allowed)`}{a.waitN ? `, ${a.waitN} waiting` : ""}
+                        {a.vacN !== null ? ` · paid vacation ${a.vacN - a.vacUsed} of ${a.vacN} left${a.vacWait ? `, ${a.vacWait} waiting` : ""}` : ""}</small>
+                    );
+                  })}
+                </div></div>
+              ))}
+              <p className="note" style={{ margin: "6px 0 0" }}>Approved days come off. Unpaid days and paid vacation are separate. Bereavement, class days and made-up days don&apos;t count. Days count toward the year they fall in.</p>
             </div>
             <div className="label">Make-up shifts to confirm</div>
             <div className="card">
@@ -222,6 +238,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="card">
           <p style={{ margin: 0 }}><b>Unpaid days off:</b> {allow === null ? "" : `${Math.max(0, allow - used)} of ${allow} left (${used} approved${waiting ? `, ${waiting} waiting for approval` : ""})`}</p>
           <p className="note" style={{ margin: "4px 0 0" }}>Flexible while you&apos;re meeting your service, retail and guest count goals.</p>
+          {mineNext.length > 0 && (
+            <p style={{ margin: "6px 0 0" }}><b>{nextYear}:</b> unpaid {nAllow - nd(false, "approved")} of {nAllow} left{nd(false, "pending") ? `, ${nd(false, "pending")} waiting` : ""}
+              {nVac !== null ? ` · paid vacation ${nVac - nd(true, "approved")} of ${nVac} left${nd(true, "pending") ? `, ${nd(true, "pending")} waiting` : ""}` : ""}</p>
+          )}
           {meRow?.full_time ? (
             vacWeeks ? (
               <p style={{ margin: "6px 0 0" }}><b>Paid vacation:</b> {vacDays !== null ? `${Math.max(0, vacDays - vacUsed)} of ${vacDays} days left` : `${vacWeeks} week${vacWeeks === 1 ? "" : "s"}`}, separate from your unpaid days.</p>
