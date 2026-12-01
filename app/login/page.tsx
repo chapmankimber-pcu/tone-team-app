@@ -50,8 +50,13 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <h1>Welcome to Tone</h1>
       {sp.sent ? (
         <form action={verifyCode} className="card">
-          <p style={{ marginTop: 0 }}>We emailed you a sign-in code. Type it here. <b>Don&apos;t tap any link in the email</b>, because that uses up the code.</p>
-          <input type="hidden" name="email" value={sp.email ?? ""} />
+          <p style={{ marginTop: 0 }}>{sp.email ? "We emailed you a sign-in code. Type it here." : "Type your email and the code Kimber gave you."}{sp.email && <> <b>Don&apos;t tap any link in the email</b>, because that uses up the code.</>}</p>
+          {sp.email ? <input type="hidden" name="email" value={sp.email} /> : (
+            <>
+              <label htmlFor="em">Your email</label>
+              <input id="em" name="email" type="email" autoComplete="email" required />
+            </>
+          )}
           <label htmlFor="code">Code from the email</label>
           <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" required />
           <button className="btn">Sign in</button>
@@ -67,6 +72,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
           {sp.e === "limit" && <p className="warn">Too many sign-in codes were sent in the last hour, so no new email went out. Try again in a little while. If an earlier code email arrived, try that code.</p>}
           {sp.e === "send" && <p className="warn">The code email didn&apos;t send. Try again in a minute.</p>}
           {sp.e === "notteam" && <p className="warn">That email isn&apos;t on the Tone team list. Ask Kimber to add you.</p>}
+          <p className="note" style={{ marginBottom: 0 }}><a href="/login?sent=1">I have a code from Kimber</a></p>
         </form>
       )}
     </main>

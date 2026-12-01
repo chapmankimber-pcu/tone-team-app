@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import Icon from "@/components/Icon";
 import { QUICK } from "@/lib/quickLinks";
 import PushToggle from "@/components/PushToggle";
+import SigninCode from "@/components/SigninCode";
 import { viewAs } from "@/app/viewas-actions";
 import { viewAsReturnId } from "@/lib/viewAs";
 
@@ -69,6 +70,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <p className="note">Anything you do while viewing as someone counts as them, so use Test Stylist for trying things out.</p>
           </section>
         )}
+        {isManager && !previewing && <SigninCode team={team} />}
         {isManager && (
           <section className="card">
             <p className="label">Phorest sync (managers only)</p>
