@@ -4,6 +4,7 @@ import { upcomingEvents, type CalEvent } from "@/lib/calendar";
 import Icon from "@/components/Icon";
 import SlackLink from "@/components/SlackLink";
 import TrainTopics from "@/components/TrainTopics";
+import WeekTodos from "@/components/WeekTodos";
 import { QUICK } from "@/lib/quickLinks";
 import { daysUntil, greeting, longDate, todayISO, weekIndex, TZ } from "@/lib/dates";
 
@@ -63,6 +64,7 @@ export default async function Home() {
             <div className="cdn"><b>{daysUntil(evDay)}</b><span>days</span></div>
           </div>
         )}
+        <WeekTodos meId={me.id} isManager={me.role === "manager"} />
         {hud && (
           <>
             <div className="label">Huddle to watch</div>
