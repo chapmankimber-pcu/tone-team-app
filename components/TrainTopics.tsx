@@ -12,6 +12,8 @@ async function add(fd: FormData) {
   if (!me || !topic || todayISO() > TOPICS_DUE) return;
   const notes = String(fd.get("notes") ?? "").trim().slice(0, 1000) || null;
   const sb = await supabaseServer();
+  // Each person teaches ONE topic (Kimber 2026-11-30), so a new submission replaces theirs.
+  await sb.from("train_topics").delete().eq("staff_id", me.id);
   await sb.from("train_topics").insert({ staff_id: me.id, topic, notes });
   revalidatePath("/");
 }
@@ -37,27 +39,27 @@ export default async function TrainTopics({ meId, isManager }: { meId: string; i
   if (!open && !rows.length) return null;
   const mine = rows.filter((r) => r.staff_id === meId);
   const name = (r: Row) => (r.staff as { first_name: string } | null)?.first_name ?? "";
-  const list = isManager ? rows : mine;
-  // One row inside "This week's to-dos" (Kimber 2026-11-30: keep Home short).
+  const my = mine[mine.length - 1];
+  // One row inside "This week's to-dos". Everyone teaches their own topic; the signed-in name goes with it.
   return (
-    <div className={`li ${mine.length ? "off" : ""}`} style={{ alignItems: "flex-start" }}>
-      <span className="minibtn" style={{ margin: 0, display: "inline-block" }} aria-hidden="true">{mine.length ? "✓" : "○"}</span>
+    <div className={`li ${my ? "off" : ""}`} style={{ alignItems: "flex-start" }}>
+      <span className="minibtn" style={{ margin: 0, display: "inline-block" }} aria-hidden="true">{my ? "✓" : "○"}</span>
       <span className="tx" style={{ flex: 1 }}>
-        <b>Send topic ideas for Train the Team (Feb 8)</b>
-        <small>{open ? "Due Wed, Dec 23. Add as many as you like." : "Closed Dec 23. Only managers see this now."}{mine.length ? ` You've sent ${mine.length}.` : ""}</small>
+        <b>Choose the topic you&apos;ll teach at Train the Team (Feb 8)</b>
+        <small>{my ? `You're teaching: ${my.topic}` : open ? "Due Wed, Dec 23. Your name is attached automatically." : "Closed Dec 23."}</small>
         <details style={{ marginTop: 4 }}>
-          <summary className="note" style={{ margin: 0 }}>{open ? "Add a topic" : "See ideas"}{isManager ? ` · ${rows.length} from the team` : ""}</summary>
+          <summary className="note" style={{ margin: 0 }}>{open ? (my ? "Change my topic" : "Submit my topic") : "See topics"}{isManager ? ` · ${rows.length} submitted` : ""}</summary>
           {open && (
             <form action={add}>
-              <input name="topic" required maxLength={200} placeholder="Topic, e.g. Faster blowouts" aria-label="Topic" />
-              <textarea name="notes" rows={2} maxLength={1000} placeholder="Anything else? (optional)" aria-label="Notes" style={{ marginTop: 6 }} />
-              <button className="minibtn dark">Send topic</button>
+              <input name="topic" required maxLength={200} defaultValue={my?.topic ?? ""} placeholder="What you'll teach, e.g. Faster blowouts" aria-label="Your topic" />
+              <textarea name="notes" rows={2} maxLength={1000} defaultValue={my?.notes ?? ""} placeholder="What you'll cover (optional)" aria-label="What you'll cover" style={{ marginTop: 6 }} />
+              <button className="minibtn dark">{my ? "Save my topic" : "Submit my topic"}</button>
             </form>
           )}
-          {list.map((r) => (
+          {isManager && rows.map((r) => (
             <div className="item" key={r.id}>
-              <span>{r.topic}{r.notes && <><br /><small className="note">{r.notes}</small></>}</span>
-              <span className="m">{isManager && name(r)}<form action={remove}><input type="hidden" name="id" value={r.id} /><button className="linkbtn">Remove</button></form></span>
+              <span><b>{name(r)}</b>: {r.topic}{r.notes && <><br /><small className="note">{r.notes}</small></>}</span>
+              <span className="m"><form action={remove}><input type="hidden" name="id" value={r.id} /><button className="linkbtn">Remove</button></form></span>
             </div>
           ))}
         </details>
