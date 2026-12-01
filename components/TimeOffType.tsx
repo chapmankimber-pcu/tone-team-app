@@ -1,0 +1,22 @@
+"use client";
+import { useState } from "react";
+
+// A short note under the type picker that fits the request (Kimber 2026-12-01: more context, less harsh).
+const HINT: Record<string, string> = {
+  "Paid vacation": "Comes out of your days off for the year. Ask at least 8 weeks ahead for a trip or extended leave, or 4 weeks ahead for a single shift.",
+  "Unpaid day": "Comes out of your days off for the year. Ask at least 4 weeks ahead for a single shift, or 8 weeks ahead for more. If you've used all your days, add a make-up shift to earn one back.",
+  "Sick (same day)": "Let Kimber know as early as you can, ideally 3 hours before your start. Sick days come out of your days off for the year. If you're out of days, make it up on the next open Saturday (or a weekday you don't usually work, if you work Saturdays).",
+  "Bereavement": "We're so sorry. Bereavement doesn't count against your days off and needs no notice. Kimber will help plan for your guests.",
+  "Education or class": "Add the class and dates in the note. Kimber will help plan around your guests.",
+  "Other": "Tell us a little about it in the note.",
+};
+
+export default function TimeOffType({ kinds }: { kinds: string[] }) {
+  const [kind, setKind] = useState(kinds[0]);
+  return (
+    <>
+      <select id="k" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k}>{k}</option>)}</select>
+      {HINT[kind] && <p className="note" style={{ margin: "6px 0 0" }}>{HINT[kind]}</p>}
+    </>
+  );
+}

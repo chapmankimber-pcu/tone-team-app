@@ -5,11 +5,31 @@ import Back from "@/components/Back";
 import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { shortDay, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/push";
+import { openDays } from "@/lib/focus";
+import TimeOffType from "@/components/TimeOffType";
 
 // Handbook 2027, section 9. Old requests may still use older names ("Vacation", "Personal", ...).
 const KINDS = ["Paid vacation", "Unpaid day", "Sick (same day)", "Bereavement", "Education or class", "Other"];
-/** Days that must be made up (handbook 9.2 and 9.4). Bereavement never counts. */
-const needsMakeup = (kind: string) => kind === "Unpaid day" || kind === "Personal" || kind.startsWith("Sick");
+/** Bereavement never counts against days off. Everything else does (Kimber 2026-12-01). */
+const counts = (kind: string) => kind !== "Bereavement";
+/**
+ * Days off per year (Kimber 2026-12-01, original rule): under 3 years 14, 3 to 5 years 21,
+ * 6+ years unlimited while goals are met. Paid or unpaid depends on full-time/part-time.
+ * Make-up shifts are only needed past the allowance, and each one earns a day back.
+ */
+function allowanceDays(start: string | null, today: string): number | null {
+  const years = fullYears(start, today);
+  if (years < 3) return 14;
+  if (years < 6) return 21;
+  return null;
+}
+function fullYears(start: string | null, today: string) {
+  if (!start) return 0;
+  const [y1, m1, d1] = start.split("-").map(Number), [y2, m2, d2] = today.split("-").map(Number);
+  return y2 - y1 - (m2 < m1 || (m2 === m1 && d2 < d1) ? 1 : 0);
+}
+/** Salon open days in a request (Tue-Fri, every other Saturday, minus closures). At least 1. */
+const offDays = (a: string, b: string) => Math.max(1, openDays(a, b));
 const WEEK = 7 * 864e5;
 /** Handbook 9.1: full years at Tone -> paid vacation weeks. Under 1 year = 0 (Kimber 2026-11-29). */
 function vacationWeeks(start: string | null, today: string): number {
@@ -31,7 +51,6 @@ function shortNotice(kind: string, first: string, last: string, askedOn: string)
   if (!single && lead < 8 * WEEK) return "Less than 8 weeks' notice";
   return null;
 }
-const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 
 async function ask(fd: FormData) {
   "use server";
@@ -96,17 +115,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       : Promise.resolve({ data: null }),
     sb.from("staff").select("start_date, full_time, days_per_week").eq("id", me.id).single(),
   ]);
-  // Unpaid and sick days still to make up (approved, past or upcoming, not yet marked made up).
-  const myOwed = (mine ?? []).filter((r) => r.status === "approved" && needsMakeup(r.kind) && !r.made_up).reduce((a, r) => a + days(r.first_day, r.last_day), 0);
-  const owedList = (owed ?? []).filter((r) => needsMakeup(r.kind));
+  // Days off used this year (pending or approved; bereavement doesn't count; a made-up day is earned back).
+  const allow = allowanceDays(meRow?.start_date ?? null, todayISO());
+  const used = (mine ?? []).filter((r) => r.status !== "declined" && counts(r.kind) && !r.made_up && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+  const over = allow === null ? 0 : Math.max(0, used - allow);
+  // Managers: approved requests with a make-up shift entered that hasn't been marked worked yet.
+  const owedList = (owed ?? []).filter((r) => r.makeup_shift);
   const vacWeeks = meRow?.full_time ? vacationWeeks(meRow.start_date, todayISO()) : 0;
   const vacDays = meRow?.days_per_week ? vacWeeks * meRow.days_per_week : null;
-  const vacUsed = (mine ?? []).filter((r) => r.status !== "declined" && (r.kind === "Paid vacation" || r.kind === "Vacation") && r.first_day.startsWith(year)).reduce((a, r) => a + days(r.first_day, r.last_day), 0);
+  const vacUsed = (mine ?? []).filter((r) => r.status !== "declined" && (r.kind === "Paid vacation" || r.kind === "Vacation") && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
   const tag = (s: string) => <span className={`tag ${s === "approved" ? "ok" : s === "declined" ? "hot" : "low"}`}>{s[0].toUpperCase() + s.slice(1)}</span>;
 
   return (
     <>
-      <Header title="Time off" sub={myOwed ? `${myOwed} day${myOwed === 1 ? "" : "s"} still to make up` : "Unpaid days are unlimited while your goals are met"} />
+      <Header title="Time off" sub={allow === null ? "Unlimited days off while your goals are met" : over ? `${over} day${over === 1 ? "" : "s"} over your allowance` : `${allow - used} of ${allow} days off left in ${year}`} />
       <main>
         <Back />
         {sp.sent && <div className="warn">Request sent. You&apos;ll see the answer here.</div>}
@@ -120,9 +142,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <div className="li" key={r.id}>
                   <div className="tx">
                     <b>{(r.staff as unknown as { first_name: string })?.first_name} · {r.kind}</b>
-                    <small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {days(r.first_day, r.last_day)} day(s)</small>
+                    <small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {counts(r.kind) ? `${offDays(r.first_day, r.last_day)} day(s) off` : "doesn't count"}</small>
                     {shortNotice(r.kind, r.first_day, r.last_day, r.created_at) && <small><span className="tag hot">{shortNotice(r.kind, r.first_day, r.last_day, r.created_at)}</span></small>}
-                    {needsMakeup(r.kind) && !r.makeup_shift && <small>No make-up shift entered yet.</small>}
+                    {r.makeup_shift && <small>Make-up: {r.makeup_shift}</small>}
                     {r.makeup_shift && <small>Make-up shift: {r.makeup_shift}</small>}
                     {r.note && <small>“{r.note}”</small>}
                     <form action={decide}>
@@ -140,13 +162,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <div className="li" key={r.id}><div className="tx"><b>{(r.staff as unknown as { first_name: string })?.first_name}</b><small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {r.kind}</small></div></div>
               )) : <p style={{ margin: 0 }}>No one yet.</p>}
             </div>
-            <div className="label">Days to make up</div>
+            <div className="label">Make-up shifts to confirm</div>
             <div className="card">
               {owedList.length ? owedList.map((r) => (
                 <div className="li" key={r.id}>
                   <div className="tx">
                     <b>{(r.staff as unknown as { first_name: string })?.first_name} · {r.kind}</b>
-                    <small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {days(r.first_day, r.last_day)} day(s)</small>
+                    <small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {counts(r.kind) ? `${offDays(r.first_day, r.last_day)} day(s) off` : "doesn't count"}</small>
                     <small>{r.makeup_shift ? `Make-up: ${r.makeup_shift}` : "No make-up shift yet"}</small>
                   </div>
                   <form action={markMadeUp}><input type="hidden" name="id" value={r.id} /><button className="minibtn dark" name="v" value="1">Made up</button></form>
@@ -173,28 +195,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
         <div className="label">My time off this year</div>
         <div className="card">
+          <p style={{ margin: 0 }}><b>Days off:</b> {allow === null ? "unlimited while your goals are met" : `${Math.max(0, allow - used)} of ${allow} left (${used} used or requested)`}</p>
           {meRow?.full_time ? (
             vacWeeks ? (
-              <p style={{ margin: 0 }}><b>Paid vacation:</b> {vacDays !== null ? `${Math.max(0, vacDays - vacUsed)} of ${vacDays} days left` : `${vacWeeks} week${vacWeeks === 1 ? "" : "s"} (${vacUsed} day${vacUsed === 1 ? "" : "s"} requested)`}</p>
-            ) : <p style={{ margin: 0 }}><b>Paid vacation</b> starts after your first full year at Tone.</p>
-          ) : <p style={{ margin: 0 }}><b>Paid vacation</b> is for full-time team members.</p>}
-          <p style={{ margin: "6px 0 0" }}><b>To make up:</b> {myOwed ? `${myOwed} day${myOwed === 1 ? "" : "s"}` : "nothing right now"}</p>
+              <p style={{ margin: "6px 0 0" }}><b>Paid vacation:</b> {vacDays !== null ? `${Math.max(0, vacDays - vacUsed)} of ${vacDays} paid days left` : `${vacWeeks} week${vacWeeks === 1 ? "" : "s"}`}. Other days off are unpaid.</p>
+            ) : <p style={{ margin: "6px 0 0" }}>Paid vacation starts after your first full year. Until then, days off are unpaid.</p>
+          ) : <p style={{ margin: "6px 0 0" }}>As a part-time team member, your days off are unpaid.</p>}
+          {over > 0 && <p style={{ margin: "6px 0 0" }}>You&apos;re {over} day{over === 1 ? "" : "s"} past your allowance. Add a make-up shift to a request to earn {over === 1 ? "it" : "them"} back.</p>}
         </div>
 
         <div className="label">Ask for time off</div>
         <form action={ask} className="card">
           <label htmlFor="k" style={{ marginTop: 0 }}>Type</label>
-          <select id="k" name="kind">{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+          <TimeOffType kinds={meRow?.full_time ? KINDS : KINDS.filter((k) => k !== "Paid vacation")} />
           <div className="row2">
             <div><label htmlFor="f">First day</label><input id="f" name="first" type="date" min={todayISO()} required /></div>
             <div><label htmlFor="l">Last day</label><input id="l" name="last" type="date" min={todayISO()} /></div>
           </div>
-          <div className="warn">Ask at least 8 weeks ahead for a vacation or extended leave, and 4 weeks ahead for a single shift. Every unpaid or sick day must be made up: check the station schedule and enter your make-up shift (sick days: the next available Saturday, or a weekday you don&apos;t normally work if you work Saturdays). The front desk moves any booked guests.</div>
-          <label htmlFor="mk">Make-up shift (if needed)</label>
+          <label htmlFor="mk">Make-up shift (only if you&apos;re out of days or want one back)</label>
           <input id="mk" name="makeup" placeholder="e.g. Sat Dec 12, 9 to 3, station 4" />
           <label htmlFor="n">Note (optional)</label>
           <textarea id="n" name="note" rows={2} />
-          <label className="check"><input type="checkbox" required /> I understand this request needs approval and isn&apos;t guaranteed.</label>
+          <label className="check"><input type="checkbox" required /> I know Kimber will review this and get back to me.</label>
           <button className="btn">Send request</button>
         </form>
 
@@ -202,12 +224,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="card">
           {mine && mine.length ? mine.map((r) => (
             <div className="li" key={r.id}>
-              <div className="tx"><b>{r.kind}</b><small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {days(r.first_day, r.last_day)} day(s)</small>{r.status === "approved" && needsMakeup(r.kind) && <small>{r.made_up ? "Made up ✓" : r.makeup_shift ? `Make-up: ${r.makeup_shift}` : "Needs a make-up shift"}</small>}</div>
+              <div className="tx"><b>{r.kind}</b><small>{shortDay(r.first_day)}{r.last_day !== r.first_day ? ` – ${shortDay(r.last_day)}` : ""} · {counts(r.kind) ? `${offDays(r.first_day, r.last_day)} day(s) off` : "doesn't count"}</small>{r.made_up ? <small>Made up ✓ (day earned back)</small> : r.makeup_shift ? <small>Make-up: {r.makeup_shift}</small> : null}</div>
               {tag(r.status)}
             </div>
           )) : <p style={{ margin: 0 }}>No requests yet.</p>}
         </div>
-        <p className="note">Bereavement never counts against your time off. Sick and unpaid days count until they are made up, then you earn them back. Full rules: More › Handbook, section 9.{vacUsed ? ` Paid vacation requested in ${year}: ${vacUsed} day(s).` : ""}</p>
+        <p className="note">Days off count the days the salon is open. Bereavement never counts. Salon Support moves any guests booked on your day off.</p>
       </main>
     </>
   );
