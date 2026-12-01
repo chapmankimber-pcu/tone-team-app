@@ -10,18 +10,18 @@ import TimeOffType from "@/components/TimeOffType";
 
 // Handbook 2027, section 9. Old requests may still use older names ("Vacation", "Personal", ...).
 const KINDS = ["Paid vacation", "Unpaid day", "Sick (same day)", "Bereavement", "Education or class", "Other"];
-/** Bereavement and class days never count against days off. Everything else does (Kimber 2026-12-01). */
-const counts = (kind: string) => kind !== "Bereavement" && kind !== "Education or class";
+/** Unpaid days off allowance. Paid vacation is separate; bereavement and class days never count (Kimber 2026-12-01). */
+const counts = (kind: string) => !["Bereavement", "Education or class", "Paid vacation", "Vacation"].includes(kind);
 /**
- * Days off per year (Kimber 2026-12-01, original rule): under 3 years 14, 3 to 5 years 21,
- * 6+ years unlimited while goals are met. Paid or unpaid depends on full-time/part-time.
- * Make-up shifts are only needed past the allowance, and each one earns a day back.
+ * Unpaid days off per year (Kimber 2026-12-01): under 3 years 14, 3 to 5 years 21, 6+ years 31.
+ * Flexible while service, retail and guest count goals are met. Full-time paid vacation is separate.
+ * Any day can be earned back with a make-up shift; past the allowance, a make-up shift is required.
  */
 function allowanceDays(start: string | null, today: string): number | null {
   const years = fullYears(start, today);
   if (years < 3) return 14;
   if (years < 6) return 21;
-  return null;
+  return 31;
 }
 function fullYears(start: string | null, today: string) {
   if (!start) return 0;
@@ -128,7 +128,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <Header title="Time off" sub={allow === null ? "Unlimited days off while your goals are met" : over ? `${over} day${over === 1 ? "" : "s"} over your allowance` : `${allow - used} of ${allow} days off left in ${year}`} />
+      <Header title="Time off" sub={allow === null ? "" : over ? `${over} unpaid day${over === 1 ? "" : "s"} over your allowance` : `${allow - used} of ${allow} unpaid days off left in ${year}`} />
       <main>
         <Back />
         {sp.sent && <div className="warn">Request sent. You&apos;ll see the answer here.</div>}
@@ -195,12 +195,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
         <div className="label">My time off this year</div>
         <div className="card">
-          <p style={{ margin: 0 }}><b>Days off:</b> {allow === null ? "unlimited while your goals are met" : `${Math.max(0, allow - used)} of ${allow} left (${used} used or requested)`}</p>
+          <p style={{ margin: 0 }}><b>Unpaid days off:</b> {allow === null ? "" : `${Math.max(0, allow - used)} of ${allow} left (${used} used or requested)`}</p>
+          <p className="note" style={{ margin: "4px 0 0" }}>Flexible while you&apos;re meeting your service, retail and guest count goals.</p>
           {meRow?.full_time ? (
             vacWeeks ? (
-              <p style={{ margin: "6px 0 0" }}><b>Paid vacation:</b> {vacDays !== null ? `${Math.max(0, vacDays - vacUsed)} of ${vacDays} paid days left` : `${vacWeeks} week${vacWeeks === 1 ? "" : "s"}`}. Other days off are unpaid.</p>
-            ) : <p style={{ margin: "6px 0 0" }}>Paid vacation starts after your first full year. Until then, days off are unpaid.</p>
-          ) : <p style={{ margin: "6px 0 0" }}>As a part-time team member, your days off are unpaid.</p>}
+              <p style={{ margin: "6px 0 0" }}><b>Paid vacation:</b> {vacDays !== null ? `${Math.max(0, vacDays - vacUsed)} of ${vacDays} days left` : `${vacWeeks} week${vacWeeks === 1 ? "" : "s"}`}, separate from your unpaid days.</p>
+            ) : <p style={{ margin: "6px 0 0" }}>Paid vacation starts after your first full year at Tone.</p>
+          ) : null}
           {over > 0
             ? <p style={{ margin: "6px 0 0" }}>You&apos;re {over} day{over === 1 ? "" : "s"} past your allowance. Add a make-up shift to a request to earn {over === 1 ? "it" : "them"} back.</p>
             : <p style={{ margin: "6px 0 0" }}>Want a day back? Add a make-up shift to any request. Once you work it, that day is earned back.</p>}
@@ -231,7 +232,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </div>
           )) : <p style={{ margin: 0 }}>No requests yet.</p>}
         </div>
-        <p className="note">Days off count the days the salon is open. Bereavement and class days never count. Salon Support moves any guests booked on your day off.</p>
+        <p className="note">Unpaid days count the days the salon is open. Paid vacation, bereavement and class days don&apos;t count against them. Salon Support moves any guests booked on your day off.</p>
       </main>
     </>
   );
