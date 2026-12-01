@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { linkStaff } from "@/lib/linkStaff";
 
 async function sendLink(form: FormData) {
@@ -9,6 +9,9 @@ async function sendLink(form: FormData) {
   if (!email) redirect("/login?e=1");
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  // Only email people on the team list: a typo would bounce and use up the few code emails we get per hour.
+  const { data: onTeam } = await supabaseAdmin().from("staff").select("id").ilike("email", email).eq("active", true).maybeSingle();
+  if (!onTeam) redirect("/login?e=notteam");
   const sb = await supabaseServer();
   // shouldCreateUser stays true so first-timers can sign in; linkStaff only
   // lets them in if their email is on the team list.
@@ -71,7 +74,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
           <button className="btn">Email me a sign-in code</button>
           {sp.e === "limit" && <p className="warn">Too many sign-in codes were sent in the last hour, so no new email went out. Try again in a little while. If an earlier code email arrived, try that code.</p>}
           {sp.e === "send" && <p className="warn">The code email didn&apos;t send. Try again in a minute.</p>}
-          {sp.e === "notteam" && <p className="warn">That email isn&apos;t on the Tone team list. Ask Kimber to add you.</p>}
+          {sp.e === "notteam" && <p className="warn">That email isn&apos;t on the Tone team list, so no code was sent. Check for a typo, or ask Kimber to check the email she has for you.</p>}
           <p className="note" style={{ marginBottom: 0 }}><a href="/login?sent=1">I have a code from Kimber</a></p>
         </form>
       )}
