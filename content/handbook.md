@@ -319,7 +319,7 @@ Not logging formulas, not tracking product use, or not following product policie
 
 ### 9.1 Paid vacation
 
-Full-time employees, including Salon Support, earn paid vacation based on years at Tone. Your allowance steps up on your hire anniversary. In a year with no step up, you keep your last allowance. The app shows what you have used and what is left.
+Full-time employees, including Salon Support, earn paid vacation based on years at Tone. Your allowance steps up on your hire anniversary. In a year with no step up, you keep your last allowance. Paid vacation days are part of your yearly days off allowance (9.2), not added on top of it. The app shows what you have used and what is left.
 
 | Years at Tone | Paid vacation per year |
 | --- | --- |
@@ -330,9 +330,17 @@ Full-time employees, including Salon Support, earn paid vacation based on years 
 
 Vacation pay is based on your average sales from the previous year, paid at your current commission rate. Unused vacation does not carry over to the next year.
 
-### 9.2 Unpaid days
+### 9.2 Days off allowance
 
-Full-time employees may take unlimited unpaid days, as long as you are meeting your Growth Tracker KPIs and success metrics (prebooking, retention and utilization). **Every unpaid day must be made up.** Enter your make-up shift on the time off form in the app. Salon Support moves any guests booked on your day off.
+Everyone has a yearly days off allowance based on years at Tone. Your tier steps up on your hire anniversary, only days the salon is open count against it, and it resets every January 1. Whether a day off is paid depends on your employment status: for full-time employees, paid vacation (9.1) comes out of this allowance and other days are unpaid. For part-time employees, days off are unpaid.
+
+| Years at Tone | Days off per year |
+| --- | --- |
+| Under 3 years | 14 days |
+| 3 to 5 years | 21 days |
+| 6 years or more | Unlimited, as long as you meet your Growth Tracker KPIs and success metrics (prebooking, retention and utilization) |
+
+**Once you are past your allowance, every day off must be made up.** Enter your make-up shift on the time off form in the app. Each make-up shift you work earns one day back. Salon Support moves any guests booked on your day off.
 
 ### 9.3 Requesting time off
 
@@ -343,9 +351,9 @@ Full-time employees may take unlimited unpaid days, as long as you are meeting y
 
 ### 9.4 Sick days and bereavement
 
-If you are sick, tell Kimber as soon as you can, at least 3 hours before your start time when possible. A sick day counts against your time off until you make it up. Once it is made up, you earn it back.
+If you are sick, tell Kimber as soon as you can, at least 3 hours before your start time when possible. A sick day counts against your days off allowance.
 
-**Make up a sick day on the next available Saturday.** If you already work Saturdays, make it up on a weekday you are not normally scheduled. Frequent sick days require a doctor's note and a solutions meeting, and may lead to a PIP.
+**If a sick day puts you past your allowance, make it up on the next available Saturday.** If you already work Saturdays, make it up on a weekday you are not normally scheduled. Frequent sick days require a doctor's note and a solutions meeting, and may lead to a PIP.
 
 **Bereavement** does not count against your time off, and no advance notice is needed. Keep the salon updated on your plans to return. You and Kimber will make a plan that takes care of your guests and gives you the time and space you need.
 
@@ -386,7 +394,7 @@ Tone provides the benefits the law requires, plus the extras below for full-time
 - Retail commission (10.4)
 - 50% reimbursement of approved continuing education (10.3)
 - Yearly retirement investment education and resources
-- Paid vacation, unlimited unpaid days, and up to 12 weeks of medical or family leave (section 9)
+- A yearly days off allowance that includes paid vacation, and up to 12 weeks of medical or family leave (section 9)
 
 ### 10.3 Education reimbursement
 
