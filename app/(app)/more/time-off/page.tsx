@@ -115,15 +115,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       : Promise.resolve({ data: null }),
     sb.from("staff").select("start_date, full_time, days_per_week").eq("id", me.id).single(),
   ]);
-  // Days off used this year (pending or approved; bereavement doesn't count; a made-up day is earned back).
+  // Days come off the allowance when approved (Kimber 2026-12-01). Pending shown separately.
+  // Bereavement, class and paid vacation don't count; a made-up day is earned back.
   const allow = allowanceDays(meRow?.start_date ?? null, todayISO());
-  const used = (mine ?? []).filter((r) => r.status !== "declined" && counts(r.kind) && !r.made_up && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+  const sum = (st: string) => (mine ?? []).filter((r) => r.status === st && counts(r.kind) && !r.made_up && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+  const used = sum("approved"), waiting = sum("pending");
   const over = allow === null ? 0 : Math.max(0, used - allow);
   // Managers: approved requests with a make-up shift entered that hasn't been marked worked yet.
   const owedList = (owed ?? []).filter((r) => r.makeup_shift);
   const vacWeeks = meRow?.full_time ? vacationWeeks(meRow.start_date, todayISO()) : 0;
   const vacDays = meRow?.days_per_week ? vacWeeks * meRow.days_per_week : null;
-  const vacUsed = (mine ?? []).filter((r) => r.status !== "declined" && (r.kind === "Paid vacation" || r.kind === "Vacation") && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+  const vacUsed = (mine ?? []).filter((r) => r.status === "approved" && (r.kind === "Paid vacation" || r.kind === "Vacation") && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
   const tag = (s: string) => <span className={`tag ${s === "approved" ? "ok" : s === "declined" ? "hot" : "low"}`}>{s[0].toUpperCase() + s.slice(1)}</span>;
 
   return (
@@ -195,7 +197,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
         <div className="label">My time off this year</div>
         <div className="card">
-          <p style={{ margin: 0 }}><b>Unpaid days off:</b> {allow === null ? "" : `${Math.max(0, allow - used)} of ${allow} left (${used} used or requested)`}</p>
+          <p style={{ margin: 0 }}><b>Unpaid days off:</b> {allow === null ? "" : `${Math.max(0, allow - used)} of ${allow} left (${used} approved${waiting ? `, ${waiting} waiting for approval` : ""})`}</p>
           <p className="note" style={{ margin: "4px 0 0" }}>Flexible while you&apos;re meeting your service, retail and guest count goals.</p>
           {meRow?.full_time ? (
             vacWeeks ? (
