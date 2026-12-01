@@ -340,7 +340,7 @@ Everyone has a yearly days off allowance based on years at Tone. Your tier steps
 | 3 to 5 years | 21 days |
 | 6 years or more | Unlimited, as long as you meet your Growth Tracker KPIs and success metrics (prebooking, retention and utilization) |
 
-**Once you are past your allowance, every day off must be made up.** Enter your make-up shift on the time off form in the app. Each make-up shift you work earns one day back. Salon Support moves any guests booked on your day off.
+You can earn any day off back by working a make-up shift, whether or not you have days left. **Once you are past your allowance, every day off must be made up.** Enter your make-up shift on the time off form in the app. Each make-up shift you work earns one day back. Salon Support moves any guests booked on your day off.
 
 ### 9.3 Requesting time off
 
