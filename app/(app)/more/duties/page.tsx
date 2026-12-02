@@ -103,7 +103,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {tab === "foils" && <Foils log={log ?? []} meId={me.id} working={working} />}
         {chore ? null : groups.length ? groups.map((g) => (
           <div key={g}>
-            <div className="label">{g}{tab === "closing" && (zones ?? []).some((z) => z.name === g) ? ` · ${who(g) || "not assigned"}` : ""}</div>
+            <div className="label">{g}{tab === "closing" && (zones ?? []).some((z) => z.name === g) ? ` · ${who(g) || (/color bar/i.test(g) ? "everyone" : "not assigned")}` : ""}</div>
             <div className="card">
               {(tasks ?? []).filter((t) => t.grp === g).map((t) => {
                 const c = done.get(t.id);
