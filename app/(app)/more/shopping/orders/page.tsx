@@ -6,22 +6,36 @@ import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
 import { notify } from "@/lib/push";
 import { listProducts } from "@/lib/phorest";
+import OrderLines from "@/components/OrderLines";
 
 // Employee product orders (replaces the old Jotform "PRODUCT ORDERING FORM", Kimber 2026-12-02).
 const PAY = ["Paycheck withdrawal", "Card"] as const;
 const STEPS = ["Requested", "Ordered", "Ready", "Picked up"] as const;
 const NEXT: Record<string, string> = { Requested: "Ordered", Ordered: "Ready", Ready: "Picked up" };
+type P = { name: string; brand: string };
+const prodName = (p: P) => (p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.brand} ${p.name}` : p.name);
 const NEXT_LABEL: Record<string, string> = { Requested: "Mark ordered", Ordered: "Mark ready", Ready: "Mark picked up" };
 
 async function place(fd: FormData) {
   "use server";
   const me = await getMe();
-  const items = [String(fd.get("pick") ?? "").trim(), String(fd.get("items") ?? "").trim()].filter(Boolean).join("\n");
+  // Lines come from OrderLines; prices are re-checked against Phorest here (employee price = 50% off retail).
+  type L = { product: string; size: string; qty: number };
+  let lines: L[] = [];
+  try { lines = (JSON.parse(String(fd.get("lines") ?? "[]")) as L[]).filter((l) => l?.product?.trim()).slice(0, 30); } catch { lines = []; }
+  const prods = await listProducts().catch(() => []);
+  const price = (l: L) => { const p = prods.find((x) => prodName(x).toLowerCase() === l.product.trim().toLowerCase()); return p && p.price > 0 && l.size === "Regular" ? p.price / 2 : null; };
+  let est = 0;
+  const items = lines.map((l) => {
+    const qty = Math.min(20, Math.max(1, Math.floor(Number(l.qty) || 1)));
+    const pr = price(l); if (pr !== null) est += pr * qty;
+    return `${qty} × ${l.product.trim()}${l.size && l.size !== "Regular" ? ` (${l.size})` : ""}${pr !== null ? ` · $${(pr * qty).toFixed(2)}` : " · price to confirm"}`;
+  }).join("\n");
   const pay = String(fd.get("pay") ?? "");
   if (!me || !items || !(PAY as readonly string[]).includes(pay)) return;
   if (pay === "Card" && fd.get("agree") !== "1") redirect("/more/shopping/orders?e=agree");
   const sb = await supabaseServer();
-  await sb.from("employee_orders").insert({ staff_id: me.id, items, pay, note: String(fd.get("note") ?? "").trim() || null });
+  await sb.from("employee_orders").insert({ staff_id: me.id, items, pay, est_total: Math.round(est * 100) / 100, note: String(fd.get("note") ?? "").trim() || null });
   await notify({ roles: ["manager"] }, { title: "New employee order", body: `${me.first_name}: ${items.replace(/\s+/g, " ").slice(0, 120)} (${pay})`, url: "/more/shopping/orders" });
   revalidatePath("/more/shopping/orders");
   redirect("/more/shopping/orders?sent=1");
@@ -57,7 +71,7 @@ async function cancel(fd: FormData) {
   revalidatePath("/more/shopping/orders");
 }
 
-type Order = { id: string; items: string; pay: string; paid: boolean; status: string; note: string | null; created_at: string; updated_at: string; staff?: unknown };
+type Order = { id: string; items: string; pay: string; paid: boolean; status: string; note: string | null; est_total: number | null; created_at: string; updated_at: string; staff?: unknown };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -66,19 +80,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sb = await supabaseServer();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const [{ data: mine }, { data: all }, products] = await Promise.all([
-    sb.from("employee_orders").select("id, items, pay, paid, status, note, created_at, updated_at").eq("staff_id", me.id).or(`status.neq.Picked up,updated_at.gte.${since}`).order("created_at", { ascending: false }),
+    sb.from("employee_orders").select("id, items, pay, paid, status, note, est_total, created_at, updated_at").eq("staff_id", me.id).or(`status.neq.Picked up,updated_at.gte.${since}`).order("created_at", { ascending: false }),
     isManager
-      ? sb.from("employee_orders").select("id, items, pay, paid, status, note, created_at, updated_at, staff:staff_id(first_name)").or(`status.neq.Picked up,updated_at.gte.${since}`).order("created_at")
+      ? sb.from("employee_orders").select("id, items, pay, paid, status, note, est_total, created_at, updated_at, staff:staff_id(first_name)").or(`status.neq.Picked up,updated_at.gte.${since}`).order("created_at")
       : Promise.resolve({ data: null }),
     listProducts().catch(() => []),
   ]);
-  const names = [...new Set(products.map((p) => (p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.brand} ${p.name}` : p.name)))].sort();
+  const hide = /extension|weft|bond|tape|benefit|backbar|internal/i;
+  const opts = [...new Map(products.filter((p) => !hide.test(p.category) && !hide.test(p.name)).map((p) => [prodName(p), { name: prodName(p), price: p.price }])).values()].sort((a, b) => a.name.localeCompare(b.name));
   const tag = (o: Order) => <span className={`tag ${o.status === "Ready" ? "ok" : o.status === "Picked up" ? "" : "low"}`}>{o.status}</span>;
-  const payLine = (o: Order) => `${o.pay}${o.pay === "Card" ? (o.paid ? " · paid ✓" : " · not paid yet") : ""}`;
+  const payLine = (o: Order) => `${o.est_total ? `est. $${Number(o.est_total).toFixed(2)} · ` : ""}${o.pay}${o.pay === "Card" ? (o.paid ? " · paid ✓" : " · not paid yet") : ""}`;
 
   return (
     <>
-      <Header title="Employee orders" sub="Products for you, ordered with the salon's order" />
+      <Header title="Employee orders" sub="Your products at 50% off retail" />
       <main>
         <Back />
         <nav className="seg">
@@ -120,11 +135,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
         <div className="label">Order something</div>
         <form action={place} className="card">
-          <label htmlFor="pq" style={{ marginTop: 0 }}>Product</label>
-          <input id="pq" name="pick" list="prods" placeholder="Start typing to search Tone's products" />
-          <datalist id="prods">{names.map((n) => <option key={n} value={n} />)}</datalist>
-          <label htmlFor="it">More products, sizes or how many (optional)</label>
-          <textarea id="it" name="items" rows={3} placeholder="Heart of Glass conditioner too, 1 each" />
+          <OrderLines products={opts} />
           <label htmlFor="pay">How are you paying?</label>
           <select id="pay" name="pay">{PAY.map((p) => <option key={p}>{p}</option>)}</select>
           <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400 }}>
@@ -132,7 +143,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <span>If I pay by card, I&apos;ll pay before the order is placed and let Kimber know.</span>
           </label>
           <label htmlFor="nt">Anything else? (optional)</label>
-          <input id="nt" name="note" placeholder="Need it by Friday, travel size if they have it…" />
+          <input id="nt" name="note" placeholder="Need it by Friday…" />
           <button className="btn">Send order</button>
         </form>
 
