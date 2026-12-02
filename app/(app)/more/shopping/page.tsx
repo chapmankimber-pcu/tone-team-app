@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <Header title="Shopping list" sub="Grouped by where to buy" />
       <main>
         <Back />
-        <nav className="seg">{LISTS.map((l) => <a key={l} className="segbtn" href={`/more/shopping?list=${l}`} aria-pressed={l === list}>{l}</a>)}</nav>
+        <nav className="seg">{LISTS.map((l) => <a key={l} className="segbtn" href={`/more/shopping?list=${l}`} aria-pressed={l === list}>{l}</a>)}<a className="segbtn" href="/more/shopping/orders">My orders</a></nav>
         <form action={add} className="card">
           <input type="hidden" name="list" value={list} />
           <label htmlFor="i" style={{ marginTop: 0 }}>What&apos;s running low? ({list})</label>
