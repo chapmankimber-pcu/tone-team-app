@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await sb.auth.exchangeCodeForSession(code);
   if (error || !data.user?.email) return NextResponse.redirect(new URL("/login", url));
   if (!(await linkStaff(data.user.id, data.user.email))) {
-    await sb.auth.signOut();
+    await sb.auth.signOut({ scope: "local" });
     return NextResponse.redirect(new URL("/login?e=notteam", url));
   }
   return NextResponse.redirect(new URL("/", url));

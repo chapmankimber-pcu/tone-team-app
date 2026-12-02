@@ -24,7 +24,7 @@ async function syncNow(formData: FormData) {
 async function signOut() {
   "use server";
   const sb = await supabaseServer();
-  await sb.auth.signOut();
+  await sb.auth.signOut({ scope: "local" });
   (await cookies()).delete("tone_viewas_back");
   redirect("/login");
 }

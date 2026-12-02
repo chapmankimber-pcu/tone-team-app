@@ -5,9 +5,10 @@ import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { linkStaff } from "@/lib/linkStaff";
 
 // "View as": a manager signs in as a teammate without any email, and gets back
-// with a signed cookie that remembers who they really are (12 hours max).
+// with a signed cookie that remembers who they really are. It lasts 30 days: a 12-hour cookie
+// expired overnight and left Kimber stuck as Jalayna with no way back (2026-12-02).
 const COOKIE = "tone_viewas_back";
-const HOURS = 12;
+const HOURS = 24 * 30;
 
 const key = () => (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
 const sign = (v: string) => createHmac("sha256", key()).update(`viewas:${v}`).digest("hex");

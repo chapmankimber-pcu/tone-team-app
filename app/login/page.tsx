@@ -39,7 +39,7 @@ async function verifyCode(form: FormData) {
   }
   if (error || !data.user?.email) redirect(`${back}&e=${error && /expired/i.test(error.message) ? "expired" : "code"}`);
   if (!(await linkStaff(data.user.id, data.user.email))) {
-    await sb.auth.signOut();
+    await sb.auth.signOut({ scope: "local" });
     redirect("/login?e=notteam");
   }
   redirect("/");
