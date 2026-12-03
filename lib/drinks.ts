@@ -3,7 +3,7 @@
 export const DRINK_RECIPES_TITLE = "Winter drink recipes";
 export const DRINK_RECIPES_SUB = "12 oz mug · Nespresso · milk foamer";
 
-export const DRINKS: { name: string; iced: boolean; steps: string[] }[] = [
+export const DRINKS: { name: string; iced: boolean; steps: string[]; note?: string }[] = [
   {
     name: "Peppermint Mocha Latte",
     iced: true,
@@ -19,10 +19,12 @@ export const DRINKS: { name: string; iced: boolean; steps: string[] }[] = [
     iced: true,
     steps: [
       "Whisk 1 tsp matcha into 2 oz hot water until smooth",
-      "Stir in 1 Tbsp vanilla syrup",
+      "Stir in 1 Tbsp amaretto syrup",
       "Add 5 oz foamed milk",
       "Top with whipped cream and red sprinkles",
+      "Add a candy heart on a toothpick on top of the whipped cream",
     ],
+    note: "Amaretto may not be tree nut allergy friendly. Use vanilla syrup instead if a guest has a nut allergy.",
   },
   {
     name: "Italian Espresso & Chocolate",

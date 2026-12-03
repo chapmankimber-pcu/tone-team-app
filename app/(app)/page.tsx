@@ -130,6 +130,7 @@ export default async function Home() {
                 <details className="recipe" key={d.name}>
                   <summary><span>{d.name}</span><span className="m">{d.iced ? "Hot or iced" : "Hot"}</span></summary>
                   <ol>{d.steps.map((st) => <li key={st}>{st}</li>)}</ol>
+                  {d.note && <p className="recipe-note">⚠️ {d.note}</p>}
                 </details>
               ))}
               <details className="recipe">

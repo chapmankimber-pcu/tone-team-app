@@ -277,3 +277,4 @@ input[type=date] { -webkit-appearance: none; appearance: none; min-height: 44px;
 .recipe summary::-webkit-details-marker { display: none; }
 .recipe summary .m { font-size: 13px; font-weight: 400; color: var(--soft); white-space: nowrap; }
 .recipe ol { margin: 0 0 12px; padding-left: 22px; font-size: 17px; line-height: 1.5; }
+.recipe-note { margin: -4px 0 12px; font-size: 15px; font-weight: 600; }
