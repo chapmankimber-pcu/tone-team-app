@@ -12,5 +12,5 @@ export const QUICK = [
   { slug: "huddles", label: "Huddles", icon: "play" },
   { slug: "handbook", label: "Handbook", icon: "book" },
   { slug: "learn", home: true, label: "Learn", icon: "learn" },
-  { slug: "drinks", home: true, label: "Winter drinks", icon: "cup" }, // coffee station recipes (Kimber 2026-12-03) // education hub: /more/learn (real page, not the placeholder)
+  { slug: "drinks", home: true, label: "Winter drinks", icon: "cup" }, // coffee station recipes (Kimber 2026-12-03)
 ] as const;
