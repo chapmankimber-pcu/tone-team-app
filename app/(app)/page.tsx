@@ -1,4 +1,5 @@
 import Header from "@/components/Header";
+import { DRINKS, DRINK_RECIPES_SUB, DRINK_RECIPES_TITLE, ICED_STEPS } from "@/lib/drinks";
 import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { upcomingEvents, type CalEvent } from "@/lib/calendar";
 import Icon from "@/components/Icon";
@@ -123,6 +124,18 @@ export default async function Home() {
                   ))}
                 </div>
               ))}
+              <div className="amen-h">{DRINK_RECIPES_TITLE}</div>
+              <p className="note" style={{ margin: "2px 0 4px" }}>{DRINK_RECIPES_SUB} · tap a drink</p>
+              {DRINKS.map((d) => (
+                <details className="recipe" key={d.name}>
+                  <summary><span>{d.name}</span><span className="m">{d.iced ? "Hot or iced" : "Hot"}</span></summary>
+                  <ol>{d.steps.map((st) => <li key={st}>{st}</li>)}</ol>
+                </details>
+              ))}
+              <details className="recipe">
+                <summary><span>Making it iced</span></summary>
+                <ol>{ICED_STEPS.map((st) => <li key={st}>{st}</li>)}</ol>
+              </details>
             </div>
           </>
         )}
