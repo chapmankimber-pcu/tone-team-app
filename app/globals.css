@@ -269,3 +269,11 @@ input[type=date] { -webkit-appearance: none; appearance: none; min-height: 44px;
 .kpi tr.sec th { text-align: left; color: #8a5a3c; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; background: var(--tint); }
 .kpi td.ok { color: var(--sage); font-weight: 600; }
 .kpi td.hot { color: var(--rose); font-weight: 600; }
+
+/* Winter drink recipes inside the Amenities card (2026-12-03): big and easy to read at the coffee station. */
+.recipe { border-bottom: 1px solid var(--line); }
+.recipe:last-child { border-bottom: 0; }
+.recipe summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; cursor: pointer; list-style: none; font-weight: 600; }
+.recipe summary::-webkit-details-marker { display: none; }
+.recipe summary .m { font-size: 13px; font-weight: 400; color: var(--soft); white-space: nowrap; }
+.recipe ol { margin: 0 0 12px; padding-left: 22px; font-size: 17px; line-height: 1.5; }
