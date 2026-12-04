@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { Product, Service } from "@/lib/phorest";
 import { REBOOK_WEEKS, nice } from "@/lib/menu";
-import { CONCERNS, hiddenFromFinder, tagsFor } from "@/lib/productTags";
+import { hiddenFromFinder } from "@/lib/productTags";
 
 const money = (n: number) => "$" + (Number.isInteger(n) ? n : n.toFixed(2));
 
@@ -14,16 +14,9 @@ export default function MenuView({ services, products: all, isManager }: { servi
   const query = q.trim().toLowerCase();
 
   const cats = [...new Set(services.map((s) => s.category))];
-  const products = all
-    .filter((p) => !hiddenFromFinder(p.name, p.brand, p.category))
-    .map((p) => ({ ...p, tags: tagsFor(p.name, p.category) }));
-  const UNTAGGED = "No tag yet";
-  const concerns = [
-    ...CONCERNS.filter((c) => products.some((p) => p.tags.includes(c))),
-    ...(isManager && products.some((p) => !p.tags.length) ? [UNTAGGED] : []),
-  ];
-  const fits = (p: (typeof products)[number]) =>
-    pcat === "All" || (pcat === UNTAGGED ? !p.tags.length : p.tags.includes(pcat));
+  // Plain products menu with prices, grouped by Phorest category (Kimber 2026-12-03: concern suggestions were off, removed).
+  const products = all.filter((p) => !hiddenFromFinder(p.name, p.brand, p.category)).sort((a, b) => a.name.localeCompare(b.name));
+  const lines = [...new Set(products.map((p) => p.category))].sort();
 
   return (
     <>
@@ -66,31 +59,37 @@ export default function MenuView({ services, products: all, isManager }: { servi
       ) : (
         <>
           <div className="chips">
-            {["All", ...concerns].map((c) => (
-              <button key={c} aria-pressed={c === pcat} onClick={() => setPcat(c)}>{c}</button>
+            {["All", ...lines].map((c) => (
+              <button key={c} aria-pressed={c === pcat} onClick={() => setPcat(c)}>{c === "All" ? "All" : nice(c)}</button>
             ))}
           </div>
-          <div className="card">
-            {products
-              .filter((p) => fits(p) && p.name.toLowerCase().includes(query))
-              .map((p) => (
-                <div className="item" key={p.name + p.brand}>
-                  <span>{p.name}</span>
-                  <span className="p">{money(p.price)}</span>
-                  <span className="m">
-                    {p.stock !== null && (
-                      <span className={`tag ${p.stock <= 0 ? "hot" : p.low ? "low" : "ok"}`} style={{ margin: "0 6px 0 0" }}>
-                        {p.stock <= 0 ? "Out of stock" : `${p.stock} in stock${p.low ? " · low" : ""}`}
-                      </span>
-                    )}
-                    {[p.brand, p.tags.join(", ") || (isManager ? "No concern tag yet" : "")].filter(Boolean).join(" · ")}
-                  </span>
+          {lines.filter((c) => pcat === "All" || c === pcat).map((c) => {
+            const items = products.filter((p) => p.category === c && (p.name + " " + p.brand).toLowerCase().includes(query));
+            if (!items.length) return null;
+            return (
+              <section key={c}>
+                <div className="label">{nice(c)}</div>
+                <div className="card">
+                  {items.map((p) => (
+                    <div className="item" key={p.name + p.brand}>
+                      <span>{p.name}</span>
+                      <span className="p">{p.price ? money(p.price) : "Ask Kimber"}</span>
+                      {p.stock !== null && (
+                        <span className="m">
+                          <span className={`tag ${p.stock <= 0 ? "hot" : p.low ? "low" : "ok"}`} style={{ margin: 0 }}>
+                            {p.stock <= 0 ? "Out of stock" : `${p.stock} in stock${p.low ? " · low" : ""}`}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              ))}
-          </div>
+              </section>
+            );
+          })}
         </>
       )}
-      <p className="note">Prices and times come live from Phorest (refreshed hourly; stock every 15 minutes). Concern tags are Tone&apos;s own.</p>
+      <p className="note">Prices and times come live from Phorest (refreshed hourly; stock every 15 minutes).</p>
     </>
   );
 }

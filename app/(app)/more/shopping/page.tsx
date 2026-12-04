@@ -4,6 +4,8 @@ import Back from "@/components/Back";
 import { getMe, supabaseServer } from "@/lib/supabase/server";
 import { stamp } from "@/lib/dates";
 import { notify } from "@/lib/push";
+import { listProducts } from "@/lib/phorest";
+import { hiddenFromFinder } from "@/lib/productTags";
 
 const LISTS = ["Supplies", "Backbar", "Retail"] as const;
 const WHERE = ["Costco", "Davines order", "Salon supply order", "Amazon", "Other"];
@@ -34,6 +36,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const since = new Date(Date.now() - 3 * 864e5).toISOString();
   const { data: items } = await sb.from("shopping_items").select("id, item, where_to_buy, level, added_at, bought_at, staff:added_by(first_name)").eq("list", list).or(`bought_at.is.null,bought_at.gte.${since}`).order("added_at");
   const groups = [...new Set((items ?? []).map((i) => i.where_to_buy ?? "Other"))];
+  // Retail: show Phorest stock while adding and next to each item (Kimber 2026-12-03). Backbar isn't in Phorest's products.
+  const retail = list === "Retail" ? (await listProducts().catch(() => [])).filter((p) => !hiddenFromFinder(p.name, p.brand, p.category)) : [];
+  const stockOf = (name: string) => retail.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+  const stockText = (p: { stock: number | null; low: boolean }) => (p.stock === null ? "stock not tracked" : p.stock <= 0 ? "out of stock in Phorest" : `${p.stock} in stock${p.low ? " (low)" : ""}`);
+  const lowNow = retail.filter((p) => p.stock !== null && (p.stock <= 0 || p.low)).sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0));
   return (
     <>
       <Header title="Shopping list" sub="Grouped by where to buy" />
@@ -43,7 +50,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <form action={add} className="card">
           <input type="hidden" name="list" value={list} />
           <label htmlFor="i" style={{ marginTop: 0 }}>What&apos;s running low? ({list})</label>
-          <input id="i" name="item" placeholder="Coffee pods, toilet paper…" required />
+          <input id="i" name="item" list={list === "Retail" ? "retail-stock" : undefined} placeholder={list === "Retail" ? "Start typing a product name" : "Coffee pods, toilet paper…"} required />
+          {list === "Retail" && <datalist id="retail-stock">{retail.map((p) => <option key={p.name} value={p.name} label={stockText(p)} />)}</datalist>}
           <div className="row2">
             <div><label htmlFor="w">Where to buy</label><select id="w" name="where">{WHERE.map((w) => <option key={w}>{w}</option>)}</select></div>
             <div><label htmlFor="lv">How low?</label><select id="lv" name="level"><option value="Low">Running low</option><option value="Out">All out</option></select></div>
@@ -59,13 +67,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <input type="hidden" name="id" value={i.id} />
                   <input type="hidden" name="undo" value={i.bought_at ? "1" : "0"} />
                   <button className="minibtn" style={{ margin: 0 }} aria-label={i.bought_at ? "Undo bought" : "Mark bought"}>{i.bought_at ? "↺" : "✓"}</button>
-                  <span className="tx"><b>{i.item}</b><small>Flagged by {(i.staff as unknown as { first_name: string } | null)?.first_name ?? "someone"} · {stamp(i.added_at)}{i.bought_at ? ` · bought ${stamp(i.bought_at)}` : ""}</small></span>
+                  <span className="tx"><b>{i.item}</b>{list === "Retail" && stockOf(i.item) && <small>Phorest: {stockText(stockOf(i.item)!)}</small>}<small>Flagged by {(i.staff as unknown as { first_name: string } | null)?.first_name ?? "someone"} · {stamp(i.added_at)}{i.bought_at ? ` · bought ${stamp(i.bought_at)}` : ""}</small></span>
                   <span className={`tag ${i.level === "Out" ? "hot" : "low"}`}>{i.level}</span>
                 </form>
               ))}
             </div>
           </div>
         )) : <p className="note">Nothing on the {list} list.</p>}
+        {list === "Retail" && lowNow.length > 0 && (
+          <details className="card" style={{ marginTop: 12 }}>
+            <summary><b>Low or out in Phorest ({lowNow.length})</b></summary>
+            {lowNow.map((p) => <div className="item" key={p.name}><span>{p.name}</span><span className="m">{stockText(p)}</span></div>)}
+          </details>
+        )}
+        {list === "Backbar" && <p className="note">Backbar items aren&apos;t in Phorest&apos;s product list, so there&apos;s no stock count to show here.</p>}
         <p className="note">Tap ✓ when it&apos;s bought. Bought items drop off after 3 days.</p>
       </main>
     </>
