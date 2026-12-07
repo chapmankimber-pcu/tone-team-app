@@ -71,6 +71,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </section>
         )}
         {isManager && !previewing && <SigninCode team={team} />}
+        {isManager && <a className="card" href="/more/report" style={{ display: "block" }}><b>Team check-in report</b><br /><small className="note">Who did each to-do (incl. Bloom answers) and who watched each huddle</small></a>}
         {isManager && (
           <section className="card">
             <p className="label">Phorest sync (managers only)</p>
