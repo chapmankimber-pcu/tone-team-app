@@ -319,7 +319,7 @@ Not logging formulas, not tracking product use, or not following product policie
 
 ### 9.1 Paid vacation
 
-Full-time employees, including Salon Support, earn paid vacation based on years at Tone. Your allowance steps up on your hire anniversary. In a year with no step up, you keep your last allowance. Paid vacation is separate from your unpaid days off allowance (9.2) and does not count against it. The app shows what you have used and what is left.
+Full-time employees, including Salon Support, are paid for part of their days off. Paid vacation is based on years at Tone and steps up on your hire anniversary. In a year with no step up, you keep your last amount. **Paid vacation is part of your yearly days off total (9.2). It is not extra time on top of it.** The benefit of full time is that some of your days off are paid. The app shows what you have used and what is left.
 
 | Years at Tone | Paid vacation per year |
 | --- | --- |
@@ -328,19 +328,27 @@ Full-time employees, including Salon Support, earn paid vacation based on years 
 | 5 years | 4 weeks |
 | 6 years and beyond | 1 more week for each year after 5 (6 years = 5 weeks) |
 
+A week of paid vacation is the number of days you normally work in a week. If your paid vacation would ever be more than your yearly days off total, it stops at the total, so all of your days off are paid.
+
 Vacation pay is based on your average sales from the previous year, paid at your current commission rate. Unused vacation does not carry over to the next year.
 
-### 9.2 Unpaid days off allowance
+### 9.2 Yearly days off
 
-Everyone has a yearly allowance of unpaid days off based on years at Tone. Your tier steps up on your hire anniversary, only days the salon is open count against it, and it resets every January 1. Class and education days do not count against it. Days off from this allowance are unpaid. Full-time paid vacation (9.1) is separate and does not count against it. Your days off are flexible as long as you are meeting your service, retail and guest count goals. The app tracks what you have used and what is left.
+Starting January 1, 2027, everyone gets one yearly total of days off, based on years at Tone. Everyone starts 2027 fresh. Your total steps up on your hire anniversary, only days the salon is open count against it, and it resets every January 1. Your days off are flexible as long as you are meeting your service, retail and guest count goals. The app tracks what you have used and what is left.
 
-| Years at Tone | Unpaid days off per year |
+| Years at Tone | Days off per year |
 | --- | --- |
-| Under 3 years | 14 days |
-| 3 to 5 years | 21 days |
+| First year (until your 1-year anniversary) | 7 days |
+| 1 to 2 years | 14 days |
+| 3 to 4 years | 21 days |
+| 5 years | 25 days |
 | 6 years or more | 31 days |
 
-You can earn any day off back by working a make-up shift, whether or not you have days left. **Once you are past your allowance, every day off must be made up.** Enter your make-up shift on the time off form in the app. Each make-up shift you work earns one day back. Salon Support moves any guests booked on your day off.
+**What is paid:** for full-time employees, paid vacation (9.1) comes out of this total, and the rest of your days off are unpaid. For example, a full-time stylist with 5 years at Tone who works 4 days a week has 25 days off: 16 paid (4 weeks) and 9 unpaid. For part-time employees, all days off are unpaid.
+
+**What does not count:** class and education days and bereavement (9.4) do not count against your total.
+
+You can earn any day off back by working a make-up shift, whether or not you have days left. **Once you are past your total, every day off must be made up.** Enter your make-up shift on the time off form in the app. Each make-up shift you work earns one day back. Salon Support moves any guests booked on your day off.
 
 ### 9.3 Requesting time off
 
@@ -351,9 +359,9 @@ You can earn any day off back by working a make-up shift, whether or not you hav
 
 ### 9.4 Sick days and bereavement
 
-If you are sick, tell Kimber as soon as you can, at least 3 hours before your start time when possible. A sick day counts against your days off allowance.
+If you are sick, tell Kimber as soon as you can, at least 3 hours before your start time when possible. A sick day counts against your yearly days off total.
 
-**If a sick day puts you past your allowance, make it up on the next available Saturday.** If you already work Saturdays, make it up on a weekday you are not normally scheduled. Frequent sick days require a doctor's note and a solutions meeting, and may lead to a PIP.
+**If a sick day puts you past your total, make it up on the next available Saturday.** If you already work Saturdays, make it up on a weekday you are not normally scheduled. Frequent sick days require a doctor's note and a solutions meeting, and may lead to a PIP.
 
 **Bereavement** does not count against your time off, and no advance notice is needed. Keep the salon updated on your plans to return. You and Kimber will make a plan that takes care of your guests and gives you the time and space you need.
 
@@ -394,7 +402,7 @@ Tone provides the benefits the law requires, plus the extras below for full-time
 - Retail commission (10.4)
 - 50% reimbursement of approved continuing education (10.3)
 - Yearly retirement investment education and resources
-- Paid vacation for full-time employees, a yearly allowance of unpaid days off, and up to 12 weeks of medical or family leave (section 9)
+- One yearly total of days off for everyone, with part of it paid for full-time employees, and up to 12 weeks of medical or family leave (section 9)
 
 ### 10.3 Education reimbursement
 
