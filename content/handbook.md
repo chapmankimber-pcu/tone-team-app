@@ -348,6 +348,8 @@ Starting January 1, 2027, everyone gets one yearly total of days off, based on y
 
 **What does not count:** class and education days and bereavement (9.4) do not count against your total.
 
+**Medical leave:** planned medical leave, such as a surgery (9.6), uses at most half of your yearly total. Any medical days past that half are unpaid and never need a make-up shift. For example, with 14 days, a medical leave uses at most 7, and you keep at least 7 for everything else.
+
 You can earn any day off back by working a make-up shift, whether or not you have days left. **Once you are past your total, every day off must be made up.** Enter your make-up shift on the time off form in the app. Each make-up shift you work earns one day back. Salon Support moves any guests booked on your day off.
 
 ### 9.3 Requesting time off
@@ -372,6 +374,8 @@ Tone is closed on New Year's Day, Thanksgiving Day, Christmas Eve, Christmas Day
 ### 9.6 Family and medical leave
 
 Tone is too small to be covered by the federal Family and Medical Leave Act (FMLA). Even so, full-time employees may take up to 12 weeks of unpaid leave for a new child, their own serious health condition, or to care for a seriously ill family member. If you cannot return after 12 weeks, your position may not be held. Talk with Kimber as early as you can. We follow ADA and Indiana law.
+
+Starting in 2027, medical leave uses at most half of your yearly days off (9.2). Medical days past that half are unpaid and never need a make-up shift.
 
 For any planned leave, request it at least 30 days ahead, or as soon as you know in an emergency. Medical leave may require a note from your health care provider. Request any extension before your approved leave ends. We will make a reasonable effort to return you to your role or a comparable one, but cannot guarantee it except where the law requires. Taking another job during a leave may be treated as a resignation.
 
