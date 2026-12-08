@@ -40,7 +40,7 @@ function allowanceDays(start: string | null, asOf: string): number {
   if (years < 6) return 21;
   return 31;
 }
-/** Paid vacation days in a year. From 2027 it's part of the total, so it's capped at the total (pending Kimber's answer). */
+/** Paid vacation days in a year. From 2027 it's part of the total, so it's capped at the total (Kimber 2026-12-08). */
 function paidDays(p: { start_date: string | null; full_time: boolean | null; days_per_week: number | null } | null | undefined, asOf: string): number | null {
   if (!p?.full_time || !p.days_per_week) return null;
   const n = vacationWeeks(p.start_date, asOf) * p.days_per_week;
