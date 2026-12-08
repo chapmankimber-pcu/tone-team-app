@@ -9,7 +9,7 @@ import { openDays } from "@/lib/focus";
 import TimeOffType from "@/components/TimeOffType";
 
 // Handbook 2027, section 9. Old requests may still use older names ("Vacation", "Personal", ...).
-const KINDS = ["Paid vacation", "Unpaid day", "Sick (same day)", "Bereavement", "Education or class", "Other"];
+const KINDS = ["Paid vacation", "Unpaid day", "Sick (same day)", "Medical leave", "Bereavement", "Education or class", "Other"];
 /**
  * From 2027 (Kimber 2026-12-07, fresh balances Jan 1): ONE combined total of days off per year.
  * Full-time paid vacation comes OUT of that total; it is not extra. 2026 keeps the old rules
@@ -40,6 +40,18 @@ function allowanceDays(start: string | null, asOf: string): number {
   if (years < 6) return 21;
   return 31;
 }
+const isMed = (k: string) => k === "Medical leave";
+type Req = { kind: string; first_day: string; last_day: string };
+/**
+ * Days that come off the yearly total. From 2027, planned medical leave (surgery etc.) uses at most HALF
+ * the total; medical days past that are unpaid and need no make-up (Kimber 2026-12-08).
+ */
+function countedDays(rows: Req[], yr: string, allow: number): number {
+  const n = (f: (r: Req) => boolean) => rows.filter(f).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+  const med = n((r) => isMed(r.kind));
+  const other = n((r) => !isMed(r.kind) && counts(r.kind, yr));
+  return other + (combined(yr) ? Math.min(med, Math.floor(allow / 2)) : med);
+}
 /** Paid vacation days in a year. From 2027 it's part of the total, so it's capped at the total (Kimber 2026-12-08). */
 function paidDays(p: { start_date: string | null; full_time: boolean | null; days_per_week: number | null } | null | undefined, asOf: string): number | null {
   if (!p?.full_time || !p.days_per_week) return null;
@@ -65,10 +77,11 @@ function vacationWeeks(start: string | null, today: string): number {
   if (years === 5) return 4;
   return 4 + (years - 5);
 }
-/** Handbook 9.3: 8 weeks for vacations or extended leave, 4 weeks for a single shift. */
+/** Handbook 9.3: 8 weeks for vacations or extended leave, 4 weeks for a single shift. 9.6: 30 days for planned medical leave. */
 function shortNotice(kind: string, first: string, last: string, askedOn: string): string | null {
   if (kind.startsWith("Sick") || kind === "Bereavement") return null;
   const lead = Date.parse(first) - Date.parse(askedOn.slice(0, 10));
+  if (isMed(kind)) return lead < 30 * 864e5 ? "Less than 30 days' notice" : null;
   const single = first === last;
   if (single && lead < 4 * WEEK) return "Less than 4 weeks' notice";
   if (!single && lead < 8 * WEEK) return "Less than 8 weeks' notice";
@@ -145,18 +158,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // 2026: unpaid days and paid vacation tracked separately. 2027 on: paid vacation also comes off the total.
   const leftFor = (p: { id: string; start_date: string | null; full_time: boolean | null; days_per_week: number | null }, yr: string) => {
     const rs = (yearAll ?? []).filter((r) => r.staff_id === p.id && r.first_day.startsWith(yr) && !r.made_up);
-    const d = (st: string, vac: boolean) => rs.filter((r) => r.status === st && (vac ? isVac(r.kind) : counts(r.kind, yr))).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
+    const d = (st: string) => rs.filter((r) => r.status === st && isVac(r.kind)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
     const asOf = yr === year ? todayISO() : `${yr}-01-01`;
-    const allowN = allowanceDays(p.start_date, asOf), usedN = d("approved", false);
+    const allowN = allowanceDays(p.start_date, asOf);
+    const cnt = (sts: string[]) => countedDays(rs.filter((r) => sts.includes(r.status)), yr, allowN);
+    const usedN = cnt(["approved"]);
     const vacN = paidDays(p, asOf);
-    return { allowN, usedN, waitN: d("pending", false), leftN: allowN - usedN, vacN, vacUsed: d("approved", true), vacWait: d("pending", true), any: rs.length > 0 };
+    return { allowN, usedN, waitN: cnt(["approved", "pending"]) - usedN, leftN: allowN - usedN, vacN, vacUsed: d("approved"), vacWait: d("pending"), any: rs.length > 0 };
   };
   const staffById = new Map((team ?? []).map((p) => [p.id, p]));
   // Days come off the allowance when approved (Kimber 2026-12-01). Pending shown separately.
   // Bereavement and class days don't count (nor paid vacation in 2026); a made-up day is earned back.
   const allow = allowanceDays(meRow?.start_date ?? null, todayISO());
-  const sum = (st: string) => (mine ?? []).filter((r) => r.status === st && counts(r.kind, year) && !r.made_up && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
-  const used = sum("approved"), waiting = sum("pending");
+  const mineNow = (mine ?? []).filter((r) => !r.made_up && r.first_day.startsWith(year));
+  const sum = (sts: string[]) => countedDays(mineNow.filter((r) => sts.includes(r.status)), year, allow);
+  const used = sum(["approved"]), waiting = sum(["approved", "pending"]) - used;
   const over = Math.max(0, used - allow);
   const nowC = combined(year), nextC = combined(nextYear);
   const unit = nowC ? "days off" : "unpaid days off";
@@ -167,8 +183,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const vacUsed = (mine ?? []).filter((r) => r.status === "approved" && isVac(r.kind) && r.first_day.startsWith(year)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
   // My requests that fall next year (e.g. booked in December for January on).
   const mineNext = (mine ?? []).filter((r) => r.first_day.startsWith(nextYear) && !r.made_up && r.status !== "declined");
-  const nd = (vac: boolean, st: string) => mineNext.filter((r) => r.status === st && (vac ? isVac(r.kind) : counts(r.kind, nextYear))).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0);
   const nAllow = allowanceDays(meRow?.start_date ?? null, `${nextYear}-01-01`);
+  const nCnt = (sts: string[]) => countedDays(mineNext.filter((r) => sts.includes(r.status)), nextYear, nAllow);
+  const nd = (vac: boolean, st: string) => vac
+    ? mineNext.filter((r) => r.status === st && isVac(r.kind)).reduce((a, r) => a + offDays(r.first_day, r.last_day), 0)
+    : st === "approved" ? nCnt(["approved"]) : nCnt(["approved", "pending"]) - nCnt(["approved"]);
   const nVac = paidDays(meRow, `${nextYear}-01-01`);
   // Year the rules change (Dec 2026): always show next year's line, even with nothing booked yet.
   const showNext = mineNext.length > 0 || (nextC && !nowC);
@@ -227,7 +246,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   })}
                 </div></div>
               ))}
-              <p className="note" style={{ margin: "6px 0 0" }}>Approved days come off. Bereavement, class days and made-up days don&apos;t count. Days count toward the year they fall in. 2026: unpaid days and paid vacation are separate. From 2027: one total, and paid vacation comes out of it.</p>
+              <p className="note" style={{ margin: "6px 0 0" }}>Approved days come off. Bereavement, class days and made-up days don&apos;t count. From 2027, medical leave uses at most half of someone&apos;s days; past that it&apos;s unpaid with no make-up. Days count toward the year they fall in. 2026: unpaid days and paid vacation are separate. From 2027: one total, and paid vacation comes out of it.</p>
             </div>
             <div className="label">Make-up shifts to confirm</div>
             <div className="card">
