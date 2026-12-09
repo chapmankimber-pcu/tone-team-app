@@ -25,7 +25,7 @@ export async function viewAsReturnId(): Promise<string | null> {
 }
 
 /** Signs the browser in as this staff member. Uses an admin one-time link, so nothing is emailed. */
-async function signInAs(staffId: string): Promise<boolean> {
+export async function signInAs(staffId: string): Promise<boolean> {
   const admin = supabaseAdmin();
   const { data: p } = await admin.from("staff").select("email").eq("id", staffId).eq("active", true).maybeSingle();
   if (!p?.email) return false;

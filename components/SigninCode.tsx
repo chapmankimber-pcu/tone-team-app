@@ -14,7 +14,7 @@ export default function SigninCode({ team }: { team: { id: string; first_name: s
         <select name="staff_id" required>{team.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}</select>
         <button className="btn" disabled={pending}>{pending ? "Making a code…" : "Make a sign-in code"}</button>
       </form>
-      {state.code && <p className="warn">Code for <b>{state.name}</b>: <b style={{ fontSize: 22, letterSpacing: ".12em" }}>{state.code}</b><br />They sign in with: {state.email}<br />Works once, for about an hour. Making a new one cancels this one.</p>}
+      {state.code && <p className="warn">Code for <b>{state.name}</b>: <b style={{ fontSize: 22, letterSpacing: ".12em" }}>{state.code}</b><br />On the sign-in screen they tap &quot;I have a code from Kimber&quot; and type just this code (no email). Works once, for 30 minutes. Making a new one cancels this one.</p>}
       {state.error && <p className="warn">{state.error}</p>}
       <details style={{ marginTop: 10 }}>
         <summary className="note" style={{ margin: 0 }}>Fix someone&apos;s email</summary>
