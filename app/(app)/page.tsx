@@ -4,6 +4,7 @@ import { getMe, supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { upcomingEvents, type CalEvent } from "@/lib/calendar";
 import Icon from "@/components/Icon";
 import SlackLink from "@/components/SlackLink";
+import SurveyCard from "@/components/SurveyCard";
 import TrainTopics, { TOPICS_DUE } from "@/components/TrainTopics";
 import WeekTodos from "@/components/WeekTodos";
 import { QUICK } from "@/lib/quickLinks";
@@ -55,6 +56,7 @@ export default async function Home() {
     <>
       <Header title={`${greeting()}, ${me.first_name}`} sub={longDate()} />
       <main>
+        <SurveyCard me={me} />
         {ev && evDay && (
           <div className="count">
             <div>

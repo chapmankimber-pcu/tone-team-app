@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/supabase/server";
 import TabBar from "@/components/TabBar";
 import SwListener from "@/components/SwListener";
+import SurveyGate from "@/components/SurveyGate";
 import ViewAsBar from "@/components/ViewAsBar";
 import { viewAsReturnId } from "@/lib/viewAs";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -17,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {children}
       <TabBar />
       <SwListener />
+      <Suspense fallback={null}><SurveyGate me={me} /></Suspense>
     </div>
   );
 }
