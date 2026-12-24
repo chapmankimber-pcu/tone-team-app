@@ -10,5 +10,5 @@ export default async function SurveyGate({ me }: { me: Me }) {
   if (!survey || !popupIsOn(today)) return null;
   const { data, error } = await supabaseAdmin().from("settings").select("key").eq("key", surveyDoneKey(me.id)).maybeSingle();
   if (error || data) return null;
-  return <SurveyPopup {...survey} staffId={me.id} />;
+  return <SurveyPopup body={survey.body} due={survey.due} staffId={me.id} />;
 }

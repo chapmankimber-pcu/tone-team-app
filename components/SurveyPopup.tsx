@@ -10,7 +10,7 @@ const REOPEN_AFTER_MS = 15 * 60_000;
  * Full-screen survey reminder. "Not now" hides it until the app is next opened;
  * "I already finished it" hides it for good.
  */
-export default function SurveyPopup({ url, body, due, staffId }: Survey & { staffId: string }) {
+export default function SurveyPopup({ body, due, staffId }: Pick<Survey, "body" | "due"> & { staffId: string }) {
   const later = `tone-survey-later:${staffId}`;
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -19,6 +19,7 @@ export default function SurveyPopup({ url, body, due, staffId }: Survey & { staf
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    if (window.self !== window.top) return; // the numbers tab of the survey page: they're already on it
     let snoozed = false;
     try { snoozed = !!sessionStorage.getItem(later); } catch {}
     if (!snoozed) setOpen(true);
@@ -60,7 +61,7 @@ export default function SurveyPopup({ url, body, due, staffId }: Survey & { staf
         <h2 id="survey-title">{SURVEY_TITLE}</h2>
         <p>{body}</p>
         <p className="due">{due}</p>
-        <a className="btn" href={url} target="_blank" rel="noopener noreferrer">Take my survey</a>
+        <a className="btn" href="/survey">Take my survey</a>
         <button className="btn alt" onClick={finish} disabled={saving}>{saving ? "Saving…" : "I already finished it"}</button>
         {failed && <p className="warn" role="alert">That didn&apos;t save. Please try again.</p>}
         <button className="linkbtn" onClick={notNow}>Not now, remind me next time</button>

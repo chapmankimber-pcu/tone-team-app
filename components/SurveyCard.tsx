@@ -17,7 +17,7 @@ export default async function SurveyCard({ me }: { me: Me }) {
       <section className="card surveycard">
         <h2>{SURVEY_TITLE}</h2>
         {done ? <p>✓ You marked your survey finished. Thank you!</p> : <><p>{survey.body}</p><p><b>{survey.due}</b></p></>}
-        <a className={done ? "more" : "btn"} href={survey.url} {...newTab}>{done ? "Open the survey again ›" : "Take my survey"}</a>
+        <a className={done ? "more" : "btn"} href="/survey">{done ? "Open the survey again ›" : "Take my survey"}</a>
       </section>
     );
   }
