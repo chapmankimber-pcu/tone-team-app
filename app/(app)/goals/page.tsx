@@ -1,6 +1,8 @@
 import Header from "@/components/Header";
 import { getMe, supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
-import { addGoal, calcKpis, deleteGoal, setCoaching, setTarget, updateProgress } from "./actions";
+import { addGoal, calcKpis, deleteGoal, finishYear, setCoaching, setTarget, shareWrapped, updateProgress } from "./actions";
+import YearLoader from "@/components/YearLoader";
+import { HIDE_AFTER, closing, YEAR, YEAR_END, yearStatus } from "@/lib/wrapped";
 import Scorecard from "@/components/Scorecard";
 import type { KpiRow } from "@/lib/kpiView";
 
@@ -23,6 +25,13 @@ const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const pct = (r: { guests: number; returned: number }) => (r.guests ? Math.round((r.returned / r.guests) * 100) : 0);
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 const LABEL = { service: "Service sales", product: "Retail sales", rebook: "Rebooking", custom: "" };
+
+/** How a finished goal ended up. */
+function result(g: Goal, done: number) {
+  const target = Number(g.target);
+  if (!target) return "Final";
+  return done >= target ? `Goal hit${done - target >= 1 ? `, ${money(done - target)} over` : ""} 🎉` : `Finished at ${Math.floor((100 * done) / target)}% of goal`;
+}
 
 /** Where you should be today if you spread the goal evenly over the days. */
 function pace(g: Goal, done: number, t: string) {
@@ -96,6 +105,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const current = sales.filter((g) => g.starts_on <= t && g.ends_on >= t);
   const period = current.length ? current : sales.filter((g) => g.starts_on > t).filter((g, _, a) => g.starts_on === a[0]?.starts_on);
   const from = period[0]?.starts_on, to = period[0]?.ends_on;
+  // Between periods, the last finished one stays up as final results until the next one starts (Kimber 2026-12-24).
+  const over = current.length ? [] : sales.filter((g) => g.ends_on < t);
+  const lastEnd = over.map((g) => g.ends_on).sort().at(-1);
+  const finals = over.filter((g) => g.ends_on === lastEnd);
+  // Anyone still working after the salon's last day: their sales keep counting to the end of the year.
+  const showWrapUp = isManager && t <= HIDE_AFTER;
+  const shifts = lastEnd?.startsWith(`${YEAR}-12`) || showWrapUp ? await closing(t).catch(() => null) : null;
+  const working = shifts?.open ?? new Map<string, string>();
+  const year = showWrapUp ? await yearStatus().catch(() => null) : null;
 
   // Sales totals for that period. Team totals use the admin client (totals only, no guest data).
   const totals = new Map<string, { service: number; product: number }>();
@@ -107,6 +125,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       totals.set(r.staff_id, s);
     }
   }
+  const finalTotals = new Map<string, { service: number; product: number }>();
+  if (finals.length) {
+    const start = finals.map((g) => g.starts_on).sort()[0];
+    const { data: rows } = await supabaseAdmin().from("daily_sales").select("staff_id, day, service_net, product_net")
+      .gte("day", start).lte("day", shifts?.late.size ? YEAR_END : lastEnd!);
+    for (const r of rows ?? []) {
+      if (r.day > lastEnd! && !shifts?.late.has(r.staff_id)) continue;
+      const s = finalTotals.get(r.staff_id) ?? { service: 0, product: 0 };
+      s.service += Number(r.service_net); s.product += Number(r.product_net);
+      finalTotals.set(r.staff_id, s);
+    }
+  }
+  const finalFor = (g: Goal) => {
+    const k = g.metric as "service" | "product";
+    return g.staff_id ? finalTotals.get(g.staff_id)?.[k] ?? 0 : [...finalTotals.values()].reduce((a, s) => a + s[k], 0);
+  };
   const doneFor = (g: Goal) => {
     if (g.metric === "custom" || g.metric === "rebook") return g.progress;
     const k = g.metric as "service" | "product";
@@ -149,12 +183,39 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     );
   };
 
+  const FinalCard = ({ g }: { g: Goal }) => {
+    const done = finalFor(g);
+    const open = g.staff_id ? working.has(g.staff_id) : working.size > 0;
+    return (
+      <div className="meter">
+        <div className="row"><span>{g.title || LABEL[g.metric]}</span><b>{money(done)} / {money(g.target)}</b></div>
+        <Bar value={done} target={g.target} />
+        <small className="note" style={{ margin: "4px 0 0", display: "block" }}>
+          {open ? `Still open · ${done >= g.target ? "goal hit 🎉" : `${money(g.target - done)} to go`} · counting through ${short(YEAR_END)}` : `${short(g.starts_on)} – ${short(g.staff_id && shifts?.late.has(g.staff_id) ? YEAR_END : g.ends_on)} · ${result(g, done)}`}
+        </small>
+      </div>
+    );
+  };
+  const finalMonth = lastEnd ? new Date(lastEnd + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" }) : "";
+  const myFinals = finals.filter((g) => g.staff_id === me.id);
+  const teamFinals = finals.filter((g) => g.staff_id === null);
+  const byName = (gs: Goal[]) => [...new Set(gs.filter((g) => g.staff_id).map((g) => g.staff_id!))].sort((a, b) => (name.get(a) ?? "").localeCompare(name.get(b) ?? ""));
+
   return (
     <>
       <Header title={isManager ? "Goals" : "My goals"} sub={from ? `${short(from)} – ${short(to!)}` : undefined} />
       <main>
+        {/* Final results for the period that just ended */}
+        {myFinals.length > 0 && (
+          <>
+            <div className="label">{finalMonth}{working.has(me.id) ? "" : " final results"}</div>
+            <div className="card">{myFinals.map((g) => <FinalCard key={g.id} g={g} />)}</div>
+            <p className="note" style={{ marginTop: 8 }}>From Phorest, before tax. Updates overnight.</p>
+          </>
+        )}
+
         {/* My sales goals */}
-        {me.role !== "support" && (
+        {me.role !== "support" && (mySales.length > 0 || myFinals.length === 0) && (
           <>
             <div className="label">{period[0] && period[0].starts_on > t ? "Coming up" : "This month"}</div>
             <div className="card">
@@ -223,9 +284,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {/* Team goals */}
         <div className="label">Team goals</div>
         <div className="card">
+          {teamFinals.map((g) => <FinalCard key={g.id} g={g} />)}
           {teamGoals.filter((g) => g.ends_on >= t).length
             ? teamGoals.filter((g) => g.ends_on >= t).map((g) => <GoalCard key={g.id} g={g} edit={isManager && g.metric === "custom"} />)
-            : <p style={{ margin: 0 }}>No team goals yet.{isManager ? " Add one below and pick “Whole team”." : ""}</p>}
+            : teamFinals.length === 0 && <p style={{ margin: 0 }}>No team goals yet.{isManager ? " Add one below and pick “Whole team”." : ""}</p>}
         </div>
 
         {/* Personal goals */}
@@ -272,12 +334,59 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </form>
         </details>
 
+        {/* Manager: how everyone finished */}
+        {isManager && finals.some((g) => g.staff_id) && (
+          <>
+            <div className="label">Everyone&apos;s {finalMonth} results</div>
+            <div className="card">
+              {byName(finals).map((id) => (
+                <div key={id} style={{ marginBottom: 14 }}>
+                  <b>{name.get(id) ?? "Stylist"}</b>
+                  {finals.filter((g) => g.staff_id === id).map((g) => <FinalCard key={g.id} g={g} />)}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Manager: close out the year and share "Your year, wrapped" */}
+        {year && (
+            <section id="wrap-up" style={{ scrollMarginTop: 16 }}>
+              <div className="label">Your year, wrapped (managers only)</div>
+              <div className="card">
+                <b>1. Load {YEAR}</b>
+                {year.missing.length ? <YearLoader key={year.missing.join()} months={year.missing} /> : <p style={{ margin: "4px 0 0" }}>✓ All 12 months are loaded.</p>}
+                <p style={{ margin: "18px 0 0" }}><b>2. Share it</b></p>
+                {year.live ? (
+                  <>
+                    <p style={{ margin: "4px 0 0" }}>✓ The team can see it on Home through {short(HIDE_AFTER)}.</p>
+                    <form action={shareWrapped}><button className="linkbtn" name="on" value="0">Hide it from the team</button></form>
+                  </>
+                ) : year.missing.length ? <p style={{ margin: "4px 0 0" }}>Opens up once every month is loaded.</p> : (
+                  <>
+                    <p style={{ margin: "4px 0 0" }}>Check yours on <a href="/" style={{ color: "inherit" }}>Home</a> first. Each stylist sees only their own numbers.</p>
+                    <form action={shareWrapped}><button className="btn" name="on" value="1">Share with the team</button></form>
+                  </>
+                )}
+                {[...working].map(([id, first]) => (
+                  <form action={finishYear} key={id} style={{ marginTop: 18 }}>
+                    <b>{first} is still working</b>
+                    <p style={{ margin: "4px 0 0" }}>{first}&apos;s goals stay open and their wrapped stays closed. Tap this the morning after their last day, or it opens by itself on January 1.</p>
+                    <input type="hidden" name="staff_id" value={id} />
+                    <button className="btn ghost">{first} is done for the year</button>
+                    <p className="note" style={{ margin: "8px 0 0" }}>Counts December again, so it takes 1 to 4 minutes.</p>
+                  </form>
+                ))}
+              </div>
+            </section>
+        )}
+
         {/* Manager: everyone's sales targets */}
         {isManager && period.length > 0 && (
           <>
             <div className="label">Everyone&apos;s sales goals</div>
             <div className="card">
-              {[...new Set(period.map((g) => g.staff_id!))].sort((a, b) => (name.get(a) ?? "").localeCompare(name.get(b) ?? "")).map((id) => (
+              {byName(period).map((id) => (
                 <div key={id} style={{ marginBottom: 14 }}>
                   <b>{name.get(id) ?? "Stylist"}</b>
                   {period.filter((g) => g.staff_id === id).map((g) => (
