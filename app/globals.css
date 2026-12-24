@@ -297,3 +297,23 @@ input[type=date] { -webkit-appearance: none; appearance: none; min-height: 44px;
 .surveycard .btn { text-align: center; text-decoration: none; margin-top: 12px; }
 .surveycard .note { display: block; margin: 10px 0 0; }
 .surveycard .more { display: inline-block; margin: 6px 16px 0 0; font-weight: 600; font-size: 14px; color: var(--ink); }
+
+/* Your year, wrapped (Home): swipe sideways, one card at a time, with the next one peeking in */
+.wr { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+.wr::-webkit-scrollbar { display: none; }
+.wr:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.wr-slide { flex: 0 0 86%; scroll-snap-align: start; min-height: 230px; background: var(--brand); color: var(--cream); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; }
+.wr-slide:nth-child(even) { background: var(--taupe); }
+.wr-slide .k { font: 600 14px var(--sans); color: #eadccd; }
+.wr-slide b { font: 300 58px/1.02 var(--serif); margin: auto 0 6px; overflow-wrap: anywhere; }
+.wr-slide p { margin: 0; font-size: 18px; line-height: 1.35; }
+.wr-slide small { font-size: 14px; color: #eadccd; margin-top: 4px; }
+.wr-slide .wr-n { font-size: 13px; color: #eadccd; margin-top: 14px; }
+.wr-slide.wr-end { background: var(--linen); color: var(--ink); }
+.wr-slide.wr-end .k, .wr-slide.wr-end .wr-n { color: #66503f; }
+.wr-slide.wr-end b, .wr-slide.wr-solo b { font-size: 40px; line-height: 1.1; }
+.wr-slide a { color: inherit; font-weight: 600; margin-top: 8px; }
+.wr-solo { min-height: 170px; }
+.wr-note { margin-top: 8px; }
+.wr-note a { color: var(--ink); }
+.wr-btn { text-align: center; text-decoration: none; }

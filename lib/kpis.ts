@@ -5,7 +5,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { clientFirstVisit, listAppointments, retentionByStylist, listServices, salesTotals, scheduledMinutes, type Appointment } from "@/lib/phorest";
 import { COLOR_CATEGORY, isColor, isUpgrade } from "@/lib/upgrades";
-import { TZ } from "@/lib/dates";
+import { TZ, todayISO } from "@/lib/dates";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10);
 const mins = (t: string) => { const m = t?.match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
@@ -30,6 +30,10 @@ export type Kpi = {
 export async function computeMonth(month: string) {
   const db = supabaseAdmin();
   const from = `${month}-01`, to = lastDayOf(month);
+  // A month that isn't over counts only through today: visits still on the books haven't happened yet.
+  const today = todayISO();
+  const monthOver = to < today;
+  const thru = monthOver ? to : today;
   const { data: linked } = await db.from("staff").select("id, phorest_staff_id").not("phorest_staff_id", "is", null);
   const idFor = new Map((linked ?? []).map((s) => [s.phorest_staff_id as string, s.id as string]));
 
@@ -38,7 +42,7 @@ export async function computeMonth(month: string) {
   const [appts, services, sched] = await Promise.all([
     listAppointments(from, to),
     listServices(),
-    scheduledMinutes(from, to).catch((e) => ({ minutes: new Map<string, number>(), sample: `error ${String(e).slice(0, 60)}` })),
+    scheduledMinutes(from, thru).catch((e) => ({ minutes: new Map<string, number>(), sample: `error ${String(e).slice(0, 60)}` })),
   ]);
   // Bookings after the month, for prebooks (next visit up to ~6 months out).
   const later: Appointment[] = [];
@@ -46,8 +50,9 @@ export async function computeMonth(month: string) {
 
   const catOf = new Map(services.map((s) => [s.name.trim().toLowerCase(), s.category]));
   const upgradeSet = new Set(services.filter((s) => /upgrade/i.test(s.category)).map((s) => s.name.trim().toLowerCase()));
-  const month_ = appts.filter(live).filter((a) => a.appointmentDate >= from && a.appointmentDate <= to);
-  const future = [...month_, ...later.filter(live)];
+  const inMonth = appts.filter(live).filter((a) => a.appointmentDate >= from && a.appointmentDate <= to);
+  const month_ = inMonth.filter((a) => a.appointmentDate <= thru);
+  const future = [...inMonth, ...later.filter(live)];
 
   type V = { staffId: string; clientId: string; day: string; services: string[] };
   const visits = new Map<string, V>();
@@ -96,9 +101,10 @@ export async function computeMonth(month: string) {
 
   // Retention, counted once a month (Kimber 2026-11-30) as of the 1st after this month:
   // guests first seen 180-91 days before, did they come back to the same stylist within 90 days?
+  // Left alone until the month is over, so nobody's number is counted before their 90 days are up.
   const asOf = addDays(to, 1), wStart = addDays(asOf, -180), wEnd = addDays(asOf, -91);
   const past: Appointment[] = [];
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; monthOver && k < 6; k++) {
     const a = addDays(wStart, k * 30), b = addDays(wStart, k * 30 + 29);
     past.push(...(await listAppointments(a, b < to ? b : to)));
   }
