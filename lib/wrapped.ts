@@ -73,7 +73,8 @@ export type Slide = { k: string; big: string; line: string; sub?: string };
 export type Wrapped =
   | { kind: "waiting"; months: number }                          // manager only: 2026 isn't loaded yet
   | { kind: "locked" }                                           // still working
-  | { kind: "ready"; slides: Slide[]; through: string; live: boolean };
+  | { kind: "ready"; slides: Slide[]; through: string; live: boolean;
+      salon?: { slides: Slide[]; people: Person[] } };         // managers only
 
 const n = (x: number) => Math.round(x).toLocaleString("en-US");
 const money = (x: number) => "$" + n(x);
@@ -112,20 +113,47 @@ export function mySlides(rows: YearRow[]): Slide[] {
 }
 
 /** The whole salon. Sales are for managers only; the front desk sees guests, not dollars. */
-export function teamSlides(rows: YearRow[], withSales: boolean): Slide[] {
+export function teamSlides(rows: YearRow[], forManager: boolean): Slide[] {
   const visits = sum(rows, (r) => r.visits);
   if (!visits) return [];
-  const color = sum(rows, (r) => r.color_guests), prebooked = sum(rows, (r) => r.prebooked);
-  const busy = best(rows, (r) => r.visits);
+  const color = sum(rows, (r) => r.color_guests), treatments = sum(rows, (r) => r.treatments), prebooked = sum(rows, (r) => r.prebooked);
+  const busy = best(rows, (r) => r.visits), top = best(rows, sales);
   const out: Slide[] = [{ k: "The whole team", big: n(visits), line: `guest ${plural(visits, "visit")} at Tone`, sub: "Counted per stylist, for everyone on the team today" }];
-  if (withSales) {
+  if (forManager) {
     const service = sum(rows, (r) => r.service_net), retail = sum(rows, (r) => r.product_net);
     out.push({ k: "Team sales", big: money(Math.round(service) + Math.round(retail)), line: "in total sales", sub: `${money(service)} in services and ${money(retail)} in retail` });
+    if (top) out.push({ k: "Biggest sales month", big: monthName(top.month), line: `${money(top.total)} in sales` });
   }
   if (busy) out.push({ k: "Busiest month", big: monthName(busy.month), line: `${n(busy.total)} guest visits` });
-  if (!withSales && color) out.push({ k: "Color", big: n(color), line: `color ${plural(color, "visit")}` });
-  if (!withSales && prebooked) out.push({ k: "They'll be back", big: n(prebooked), line: `${plural(prebooked, "visit")} ended with the next one booked` });
+  if (color) out.push({ k: "Color", big: n(color), line: `color ${plural(color, "visit")}` });
+  if (forManager && treatments) out.push({ k: "Upgrades", big: n(treatments), line: `${plural(treatments, "upgrade")} added`, sub: "Glosses, treatments, scalp facials and waxing" });
+  if (prebooked) out.push({ k: "They'll be back", big: n(prebooked), line: `${plural(prebooked, "visit")} ended with the next one booked`, sub: forManager ? `${Math.round((100 * prebooked) / visits)}% of all visits` : undefined });
   return out;
+}
+
+export type Person = { id: string; name: string; total: string; open: boolean; facts: [string, string][] };
+
+/** Managers only: every stylist's year, by name. Not ranked. */
+async function everyone(rows: YearRow[], open: Map<string, string>): Promise<Person[]> {
+  const { data, error } = await supabaseAdmin().from("staff").select("id, first_name").order("first_name");
+  if (error) throw new Error("Could not load the team");
+  return (data ?? []).flatMap((p) => {
+    const mine = rows.filter((r) => r.staff_id === p.id);
+    const visits = sum(mine, (r) => r.visits);
+    if (!visits) return [];
+    const service = Math.round(sum(mine, (r) => r.service_net)), retail = Math.round(sum(mine, (r) => r.product_net));
+    const top = best(mine, sales);
+    const first = mine.filter((r) => r.visits > 0).map((r) => r.month).sort()[0];
+    const facts: [string, string][] = [
+      ["Guest visits", n(visits)], ["Services", money(service)], ["Retail", money(retail)],
+      ["Average per visit", money((service + retail) / visits)],
+      ["Color visits", n(sum(mine, (r) => r.color_guests))], ["Upgrades added", n(sum(mine, (r) => r.treatments))],
+      ["Left with next visit booked", `${Math.round((100 * sum(mine, (r) => r.prebooked)) / visits)}%`],
+    ];
+    if (top) facts.push(["Biggest month", `${monthName(top.month)}, ${money(top.total)}`]);
+    if (first > `${YEAR}-01-01`) facts.push(["Counting from", monthName(first)]);
+    return [{ id: p.id as string, name: p.first_name as string, total: money(service + retail), open: open.has(p.id), facts }];
+  });
 }
 
 /** What this person sees on Home, or null for nothing. Until a manager shares it, only managers see theirs. */
@@ -140,13 +168,13 @@ export async function wrappedFor(me: Me, today = todayISO()): Promise<Wrapped | 
   const december = rows.filter((r) => r.month.startsWith(LAST_MONTH));
   const counted = (rs: YearRow[]) => Math.max(0, ...rs.map((r) => Date.parse(r.computed_at)));
   // Someone still working opens up when they're marked done, or once December is counted again on January 1.
-  if ((await lateShifts()).unmarked.has(me.id) && counted(december) < NEW_YEAR) return { kind: "locked" };
+  const { unmarked } = await lateShifts();
+  if (unmarked.has(me.id) && counted(december) < NEW_YEAR) return { kind: "locked" };
 
-  const slides = me.role === "support" ? teamSlides(rows, false)
-    : isManager ? [...mySlides(mine), ...teamSlides(rows, true)]
-      : mySlides(mine);
-  if (!slides.length) return null;
+  const slides = me.role === "support" ? teamSlides(rows, false) : mySlides(mine);
+  const salon = isManager ? { slides: teamSlides(rows, true), people: await everyone(rows, unmarked) } : undefined;
+  if (!slides.length && !salon) return null;
   const at = Math.min(counted(december), NEW_YEAR - 1);
   const through = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "long", day: "numeric" }).format(new Date(at));
-  return { kind: "ready", slides, through, live };
+  return { kind: "ready", slides, through, live, salon };
 }
