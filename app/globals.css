@@ -318,3 +318,14 @@ input[type=date] { -webkit-appearance: none; appearance: none; min-height: 44px;
 .wr-note { margin: 8px 4px 18px; }
 .wr-note a { color: var(--ink); }
 .wr-btn { text-align: center; text-decoration: none; }
+.wr-team { margin-top: 12px; }
+.wr-team > summary { padding: 2px 0; }
+.wr-team details { border-top: 1px solid var(--line); }
+.wr-team > details:first-of-type { margin-top: 12px; }
+.wr-team details summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; list-style: none; }
+.wr-team details summary::-webkit-details-marker { display: none; }
+.wr-team details summary .tag { margin: 0 0 0 8px; }
+.wr-team dl { margin: 0 0 12px; }
+.wr-team dl div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 15px; }
+.wr-team dt { color: var(--soft); }
+.wr-team dd { margin: 0; text-align: right; font-weight: 600; }
